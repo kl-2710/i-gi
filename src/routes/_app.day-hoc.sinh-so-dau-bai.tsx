@@ -1,190 +1,289 @@
-import { useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { CheckCircle2, FileWarning, Layers, Sparkles } from "lucide-react";
+import { useMemo, useState } from "react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { ArrowRight, BookMarked, CheckCircle2, CircleAlert, Layers, Sparkles } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
-import { ScrollTable, TableCard } from "@/components/common/DataTable";
-import { NoPermissionState } from "@/components/common/States";
-import { Pill } from "@/components/common/StatusBadge";
-import { DashboardCard } from "@/components/common/DashboardCard";
+import { ChiXem, Section, SimpleTable, Td } from "@/components/common/Card";
+import { ThoiGianBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ChuaCoHocKy } from "@/components/common/States";
+import type { HocKy } from "@/lib/types";
 import { useApp } from "@/lib/app-state";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { fmtDate } from "@/lib/date";
+import { kiemTraDauVao, type KetQuaHinhThanh } from "@/lib/hinh-thanh";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/day-hoc/sinh-so-dau-bai")({
-  head: () => ({
-    meta: [
-      { title: "Hình thành dữ liệu tiết dạy — Sổ đầu bài THCS Khương Mai" },
-      { name: "description", content: "Đối soát PPCT và TKB, loại ngày nghỉ và hình thành dữ liệu tiết dạy phục vụ Sổ đầu bài." },
-    ],
-  }),
-  component: GeneratePage,
+  head: () => ({ meta: [{ title: "Hình thành tiết dạy — THCS Khương Mai" }] }),
+  component: HinhThanhPage,
 });
 
-function GeneratePage() {
-  const { can, books, generated, setGenerated, ppctUploaded, tkbUploaded } = useApp();
-  const [schoolYear, setSchoolYear] = useState("2026 - 2027");
-  const [semester, setSemester] = useState("Học kỳ I");
-  const [hasRun, setHasRun] = useState(generated);
+const LINK = {
+  namhoc: "/day-hoc/nam-hoc",
+  tuanhoc: "/day-hoc/tuan-hoc",
+  ppct: "/day-hoc/ppct",
+  tkb: "/day-hoc/tkb",
+} as const;
 
-  if (!can("gen.confirm")) {
-    return (
-      <div>
-        <PageHeader
-          title="Hình thành dữ liệu tiết dạy"
-          crumbs={[
-            { label: "Quản lý danh mục và dữ liệu dạy học" },
-            { label: "Hình thành dữ liệu tiết dạy" },
-          ]}
-        />
-        <NoPermissionState message="Chỉ BGH được phép hình thành dữ liệu tiết dạy." />
-      </div>
-    );
-  }
+function HinhThanhPage() {
+  const { hocKy } = useApp();
+  return hocKy ? <HinhThanhPageInner hocKy={hocKy} /> : <ChuaCoHocKy />;
+}
 
-  const isHistorical = schoolYear !== "2026 - 2027";
-  const isCurrentSemesterGenerated = schoolYear === "2026 - 2027" && semester === "Học kỳ I" && hasRun;
-  const historicalGenerated = isHistorical;
-  const showGenerated = historicalGenerated || isCurrentSemesterGenerated;
-  const ready = ppctUploaded && tkbUploaded;
+function HinhThanhPageInner({ hocKy }: { hocKy: HocKy }) {
+  const { db, can, setHocKy, hinhThanhTietDay } = useApp();
+  const quanLy = can("tietday.hinhthanh");
+  const [xacNhan, setXacNhan] = useState(false);
+  const [kq, setKq] = useState<KetQuaHinhThanh | null>(null);
+  const maHK = hocKy.maHocKy;
+  const kt = useMemo(() => kiemTraDauVao(db, maHK), [db, maHK]);
 
-  const handleGenerate = () => {
-    if (!ppctUploaded || !tkbUploaded) {
-      toast.error("Thông tin không hợp lệ");
-      return;
-    }
-    setGenerated(true);
-    setHasRun(true);
-    toast.success("Đã đối soát và hình thành dữ liệu tiết dạy, đồng thời cập nhật Sổ đầu bài.");
-  };
+  const tuans = db.tuanHoc.filter((t) => t.maHocKy === maHK);
+  const ppcts = db.ppct.filter((p) => p.maHocKy === maHK);
+  const tkbs = db.tkb.filter((t) => t.maHocKy === maHK);
+  const lops = db.lop.filter((l) => l.maNamHoc === hocKy.maNamHoc);
+  const tuanIds = new Set(tuans.map((t) => t.maTuanHoc));
+  const soTuan = db.soDauBaiTuan.filter((s) => tuanIds.has(s.maTuanHoc));
+  const soTuanIds = new Set(soTuan.map((s) => s.maSoDauBaiTuan));
+  const tiets = db.tietDay.filter((t) => soTuanIds.has(t.maSoDauBaiTuan));
+  const daHinhThanh = tiets.length > 0;
+  const nghi = db.ngayNghi.filter(
+    (n) => n.ngayNghi >= hocKy.ngayBatDau && n.ngayNghi <= hocKy.ngayKetThuc,
+  );
+  const san = kt.thieu.length === 0 && kt.khongKhop.length === 0;
+
+  const buoc = [
+    {
+      muc: "namhoc" as const,
+      ten: "Năm học, học kỳ",
+      ok: true,
+      chiTiet: `${fmtDate(hocKy.ngayBatDau)} – ${fmtDate(hocKy.ngayKetThuc)}`,
+    },
+    {
+      muc: "tuanhoc" as const,
+      ten: "Tuần học",
+      ok: tuans.length > 0,
+      chiTiet: tuans.length ? `${tuans.length} tuần` : "Chưa thiết lập",
+    },
+    {
+      muc: "ppct" as const,
+      ten: "Phân phối chương trình",
+      ok: ppcts.length > 0,
+      chiTiet: ppcts.length ? `${ppcts.length} khối – môn` : "Chưa nhập",
+    },
+    {
+      muc: "tkb" as const,
+      ten: "Thời khóa biểu",
+      ok: tkbs.length > 0,
+      chiTiet: tkbs.length ? `${tkbs.length} phiên bản` : "Chưa nhập",
+    },
+  ];
 
   return (
-    <div className="space-y-5">
+    <div>
       <PageHeader
-        title="Hình thành dữ liệu tiết dạy"
-        crumbs={[
-          { label: "Quản lý danh mục và dữ liệu dạy học" },
-          { label: "Hình thành dữ liệu tiết dạy" },
-        ]}
+        title="Hình thành tiết dạy và sổ đầu bài"
+        crumbs={[{ label: "Thiết lập dạy học" }, { label: "Hình thành tiết dạy" }]}
       />
+      {!quanLy && <ChiXem>Bạn chỉ được xem. Ban Giám hiệu thực hiện hình thành tiết dạy.</ChiXem>}
 
-      <div className="rounded-xl border border-border bg-card p-4">
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-1.5">
-            <Label>Năm học</Label>
-            <Select value={schoolYear} onValueChange={(v) => { setSchoolYear(v); setSemester("Học kỳ I"); setHasRun(v !== "2026 - 2027"); }}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="2026 - 2027">2026 - 2027</SelectItem>
-                <SelectItem value="2025 - 2026">2025 - 2026</SelectItem>
-                <SelectItem value="2024 - 2025">2024 - 2025</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1.5">
-            <Label>Học kỳ</Label>
-            <Select value={semester} onValueChange={(v) => setSemester(v)}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="Học kỳ I">Học kỳ I</SelectItem>
-                <SelectItem value="Học kỳ II">Học kỳ II</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-        </div>
+      <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-card">
+        <Select
+          value={maHK}
+          onValueChange={(v) => {
+            setHocKy(v);
+            setKq(null);
+          }}
+        >
+          <SelectTrigger className="w-72">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            {[...db.hocKy]
+              .sort((a, b) => b.ngayBatDau.localeCompare(a.ngayBatDau))
+              .map((h) => (
+                <SelectItem key={h.maHocKy} value={h.maHocKy}>
+                  {h.tenHocKy} · {db.namHoc.find((n) => n.maNamHoc === h.maNamHoc)?.tenNamHoc}
+                </SelectItem>
+              ))}
+          </SelectContent>
+        </Select>
+        <ThoiGianBadge status={hocKy.trangThai} />
+        {daHinhThanh && (
+          <span className="ml-auto text-xs text-muted-foreground">
+            Học kỳ đã hình thành. Ngày nghỉ hoặc TKB mới chỉ điều chỉnh các tiết “Chưa ghi”.
+          </span>
+        )}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <DashboardCard
-          label="PPCT"
-          value={showGenerated || ready ? "Đã nhập" : "Chưa nhập"}
-          icon={CheckCircle2}
-          tone={showGenerated || ready ? "success" : "warning"}
-        />
-        <DashboardCard
-          label="TKB"
-          value={showGenerated || ready ? "Đã nhập" : "Chưa nhập"}
-          icon={CheckCircle2}
-          tone={showGenerated || ready ? "success" : "warning"}
-        />
-      </div>
-
-      {!showGenerated ? (
-        <>
-          <div className="flex justify-end">
-            <Button size="lg" disabled={!ready} onClick={handleGenerate}>
-              <Sparkles className="size-4" />
-              Hình thành tiết dạy
-            </Button>
-          </div>
-        </>
-      ) : (
-        <>
-          <div className="rounded-xl border border-success/30 bg-success/5 p-5">
-            <div className="flex items-start gap-3">
-              <CheckCircle2 className="mt-0.5 size-5 text-success" />
-              <div>
-                <p className="font-semibold">Đã hình thành dữ liệu tiết dạy</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  {schoolYear} · {semester}
+      <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+        <Section
+          title="1. Kiểm tra dữ liệu đầu vào"
+          description="Cần đủ cả bốn mục trước khi hình thành."
+        >
+          <ol className="divide-y divide-border">
+            {buoc.map((b, i) => (
+              <li key={b.muc} className="flex items-center gap-3 px-4 py-3">
+                <span
+                  className={cn(
+                    "flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                    b.ok ? "bg-success text-success-foreground" : "bg-muted text-muted-foreground",
+                  )}
+                >
+                  {b.ok ? <CheckCircle2 className="size-4" /> : i + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-medium">{b.ten}</p>
+                  <p className={cn("text-xs", b.ok ? "text-muted-foreground" : "text-destructive")}>
+                    {b.chiTiet}
+                  </p>
+                </div>
+                {!b.ok && (
+                  <Button asChild size="sm" variant="outline">
+                    <Link to={LINK[b.muc]}>
+                      Thiết lập
+                      <ArrowRight className="size-3.5" />
+                    </Link>
+                  </Button>
+                )}
+              </li>
+            ))}
+            <li className="flex items-center gap-3 px-4 py-3">
+              <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-warning/20 text-xs font-bold text-warning-foreground">
+                {nghi.length}
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-medium">Ngày nghỉ trong học kỳ</p>
+                <p className="text-xs text-muted-foreground">
+                  Không hình thành tiết dạy vào các ngày này
                 </p>
               </div>
-            </div>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-3">
-            <DashboardCard label="Số tiết dạy đã hình thành" value={books.length} icon={Layers} tone="primary" />
-            <DashboardCard label="PPCT" value="Đã nhập" icon={CheckCircle2} tone="success" />
-            <DashboardCard label="TKB" value="Đã nhập" icon={CheckCircle2} tone="success" />
-          </div>
-
-          <TableCard>
-            <div className="flex flex-col gap-2 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between">
-              <div>
-                <h2 className="flex items-center gap-2 text-base font-semibold">
-                  <Sparkles className="size-4 text-primary" />
-                  Dữ liệu tiết dạy đã hình thành
-                </h2>
-              </div>
-              <Button variant="outline" size="sm" onClick={() => window.location.assign("/so-dau-bai")}>
-                Xem Sổ đầu bài
+              <Button asChild size="sm" variant="ghost">
+                <Link to="/day-hoc/ngay-nghi">Xem</Link>
               </Button>
+            </li>
+          </ol>
+        </Section>
+
+        <Section title="2. Đối soát PPCT với TKB" description={`${lops.length} lớp trong năm học`}>
+          {kt.thieu.length > 0 ? (
+            <p className="px-4 py-8 text-center text-sm text-muted-foreground">
+              Bổ sung đủ dữ liệu đầu vào để đối soát.
+            </p>
+          ) : kt.khongKhop.length === 0 ? (
+            <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
+              <CheckCircle2 className="size-10 text-success" />
+              <p className="text-sm font-medium">Mọi môn trong TKB đều có PPCT của khối</p>
+              <p className="text-xs text-muted-foreground">
+                Dữ liệu sẵn sàng để hình thành tiết dạy.
+              </p>
             </div>
-            <ScrollTable>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Ngày</TableHead>
-                    <TableHead>Thứ</TableHead>
-                    <TableHead>Tiết</TableHead>
-                    <TableHead>Lớp</TableHead>
-                    <TableHead>Môn học</TableHead>
-                    <TableHead>Giáo viên</TableHead>
-                    <TableHead>Tiết PPCT</TableHead>
-                    <TableHead>Nội dung bài dạy</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {books.slice(0, 15).map((b) => (
-                    <TableRow key={b.id}>
-                      <TableCell className="whitespace-nowrap">{isHistorical ? b.date.replace("/09/2026", schoolYear.slice(0,4) + "-09") : b.date}</TableCell>
-                      <TableCell>{b.weekday}</TableCell>
-                      <TableCell>Tiết {b.period}</TableCell>
-                      <TableCell className="font-medium">{b.className}</TableCell>
-                      <TableCell>{b.subject}</TableCell>
-                      <TableCell>{b.teacher}</TableCell>
-                      <TableCell>Tiết {b.ppctNo}</TableCell>
-                      <TableCell>{b.plannedContent}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </ScrollTable>
-          </TableCard>
-        </>
-      )}
+          ) : (
+            <SimpleTable head={["Lớp", "Môn", "Vấn đề"]} minWidth={420}>
+              {kt.khongKhop.map((k, i) => (
+                <tr key={i}>
+                  <Td className="font-medium">{k.lop}</Td>
+                  <Td>{k.mon}</Td>
+                  <Td className="text-xs text-destructive">{k.lyDo}</Td>
+                </tr>
+              ))}
+            </SimpleTable>
+          )}
+        </Section>
+      </div>
+
+      <Section
+        className="mt-4"
+        title="3. Hình thành"
+        description="Tiết đã ghi, đã xác nhận được giữ nguyên khi chạy lại."
+      >
+        <div className="flex flex-col gap-4 p-4 md:flex-row md:items-center">
+          <div className="grid flex-1 grid-cols-3 gap-3">
+            {[
+              { l: "Tiết dạy", v: tiets.length, i: Layers },
+              {
+                l: "Sổ đầu bài",
+                v: lops.filter((l) => db.soDauBai.some((s) => s.maLop === l.maLop)).length,
+                i: BookMarked,
+              },
+              { l: "Sổ tuần", v: soTuan.length, i: CheckCircle2 },
+            ].map((x) => (
+              <div key={x.l} className="rounded-lg border border-border px-3 py-2.5">
+                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                  <x.i className="size-3.5" />
+                  {x.l}
+                </p>
+                <p className="text-xl font-semibold tabular-nums">{x.v.toLocaleString("vi-VN")}</p>
+              </div>
+            ))}
+          </div>
+          {quanLy && (
+            <Button size="lg" disabled={!san} onClick={() => setXacNhan(true)}>
+              <Sparkles className="size-4" />
+              {daHinhThanh ? "Hình thành lại tiết “Chưa ghi”" : "Hình thành tiết dạy"}
+            </Button>
+          )}
+        </div>
+        {!san && quanLy && (
+          <p className="flex items-center gap-2 border-t border-border px-4 py-2.5 text-xs text-destructive">
+            <CircleAlert className="size-3.5" />
+            Chưa thể hình thành:{" "}
+            {[
+              ...kt.thieu.map((t) => t.noiDung),
+              ...(kt.khongKhop.length ? [`${kt.khongKhop.length} lớp – môn chưa khớp PPCT`] : []),
+            ].join("; ")}
+            .
+          </p>
+        )}
+        {kq && (
+          <p className="flex items-center gap-2 border-t border-border bg-success/5 px-4 py-2.5 text-sm text-success">
+            <CheckCircle2 className="size-4" />
+            {kq.message}
+          </p>
+        )}
+      </Section>
+
+      <AlertDialog open={xacNhan} onOpenChange={setXacNhan}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Hình thành tiết dạy {hocKy.tenHocKy}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Hệ thống tạo tiết dạy cho {lops.length} lớp theo {tuans.length} tuần học. Các tiết đã
+              ghi hoặc đã xác nhận được giữ nguyên; tiết “Chưa ghi” được tạo lại theo TKB và ngày
+              nghỉ hiện tại.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const r = hinhThanhTietDay(maHK);
+                (r.ok ? toast.success : toast.error)(r.message);
+                if (r.ok && "soTiet" in r) setKq(r);
+              }}
+            >
+              Hình thành
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

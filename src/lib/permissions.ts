@@ -1,121 +1,209 @@
-import type { Permission, RoleCode } from "./types";
+import type { PhanQuyen, Permission, Quyen, RoleCode } from "./types";
 
-export const ROLE_PERMISSIONS: Record<RoleCode, Permission[]> = {
-  ADMIN: [
-    "user.manage",
-    "role.manage",
-    "perm.manage",
-    "system.info",
-    "audit.view",
-    "setup.view",
-    "setup.manage",
-    "ppct.upload",
-    "tkb.upload",
-    "gen.confirm",
-    "book.view.all",
-    "book.view.own",
-    "book.view.class",
-    "book.edit",
-    "book.confirm.gvbm",
-    "book.confirm.gvcn",
-    "book.confirm.bgh",
-    "book.lock",
-    "book.unlock",
-    "report.view",
-    "ctrl.check",
-    "ctrl.approve",
-    "ctrl.request_fix",
-    "ctrl.lock",
-    "ctrl.unlock",
-    "ctrl.archive",
-    "ctrl.restore",
-  ],
-  BGH: [
-    "setup.view",
-    "setup.manage",
-    "ppct.upload",
-    "tkb.upload",
-    "gen.confirm",
-    "book.view.all",
-    "book.confirm.bgh",
-    "book.lock",
-    "book.unlock",
-    "report.view",
-    "audit.view",
-  ],
-  TPT: [
-    "setup.view",
-    "book.view.all",
-    "report.view",
-  ],
-  GVBM: [
-    "setup.view",
-    "book.view.own",
-    "book.edit",
-    "book.confirm.gvbm",
-  ],
-  GVCN: [
-    "setup.view",
-    "book.view.class",
-    "book.confirm.gvcn",
-  ],
-};
+/** Danh mục quyền (bảng QUYEN), nhóm theo chức năng của hệ thống. */
+export const QUYEN: Quyen[] = [
+  {
+    maQuyen: "taikhoan.quanly",
+    tenQuyen: "Quản lý tài khoản",
+    tenNhomChucNang: "Quản trị hệ thống",
+    moTa: "Xem, thêm tài khoản, đổi trạng thái, đặt lại mật khẩu",
+  },
+  {
+    maQuyen: "phanquyen.quanly",
+    tenQuyen: "Quản lý phân quyền và quyền",
+    tenNhomChucNang: "Quản trị hệ thống",
+    moTa: "Gán quyền cho từng phân quyền",
+  },
+  {
+    maQuyen: "nhatky.xem",
+    tenQuyen: "Xem nhật ký thao tác",
+    tenNhomChucNang: "Quản trị hệ thống",
+    moTa: "Tra cứu nhật ký các thao tác trên hệ thống",
+  },
+  {
+    maQuyen: "namhoc.quanly",
+    tenQuyen: "Cập nhật năm học, học kỳ",
+    tenNhomChucNang: "Thiết lập dạy học",
+    moTa: "Thêm, sửa năm học và học kỳ",
+  },
+  {
+    maQuyen: "tuanhoc.quanly",
+    tenQuyen: "Thiết lập tuần học",
+    tenNhomChucNang: "Thiết lập dạy học",
+    moTa: "Lưu danh sách tuần học theo học kỳ",
+  },
+  {
+    maQuyen: "ngaynghi.quanly",
+    tenQuyen: "Cập nhật ngày nghỉ",
+    tenNhomChucNang: "Thiết lập dạy học",
+    moTa: "Khai báo ngày nghỉ lễ, Tết, nghỉ theo quy định",
+  },
+  {
+    maQuyen: "danhmuc.xem",
+    tenQuyen: "Theo dõi danh mục dạy học",
+    tenNhomChucNang: "Thiết lập dạy học",
+    moTa: "Xem năm học, khối/lớp, danh sách giáo viên và môn học",
+  },
+  {
+    maQuyen: "danhmuc.quanly",
+    tenQuyen: "Quản lý khối/lớp học",
+    tenNhomChucNang: "Thiết lập dạy học",
+    moTa: "Thêm lớp học theo năm học, khối và giáo viên chủ nhiệm",
+  },
+  {
+    maQuyen: "ppct.nhap",
+    tenQuyen: "Nhập PPCT",
+    tenNhomChucNang: "Thiết lập dạy học",
+    moTa: "Nhập tệp phân phối chương trình",
+  },
+  {
+    maQuyen: "tkb.nhap",
+    tenQuyen: "Nhập TKB",
+    tenNhomChucNang: "Thiết lập dạy học",
+    moTa: "Nhập tệp thời khóa biểu",
+  },
+  {
+    maQuyen: "tietday.hinhthanh",
+    tenQuyen: "Hình thành tiết dạy và sổ đầu bài",
+    tenNhomChucNang: "Thiết lập dạy học",
+    moTa: "Đối soát PPCT, TKB và tạo dữ liệu tiết dạy",
+  },
+  {
+    maQuyen: "sodaubai.xem.toantruong",
+    tenQuyen: "Xem sổ đầu bài toàn trường",
+    tenNhomChucNang: "Quản lý sổ đầu bài",
+    moTa: "Xem sổ đầu bài của tất cả các lớp",
+  },
+  {
+    maQuyen: "sodaubai.xem.phancong",
+    tenQuyen: "Xem sổ đầu bài được phân công",
+    tenNhomChucNang: "Quản lý sổ đầu bài",
+    moTa: "Xem sổ của lớp được phân công dạy hoặc chủ nhiệm",
+  },
+  {
+    maQuyen: "tietday.capnhat",
+    tenQuyen: "Cập nhật, xác nhận tiết dạy",
+    tenNhomChucNang: "Quản lý sổ đầu bài",
+    moTa: "Ghi thông tin tiết dạy và xác nhận tiết dạy",
+  },
+  {
+    maQuyen: "tietday.denghi",
+    tenQuyen: "Đề nghị chỉnh sửa tiết dạy",
+    tenNhomChucNang: "Quản lý sổ đầu bài",
+    moTa: "Gửi đề nghị sửa tiết đã xác nhận tới GVCN",
+  },
+  {
+    maQuyen: "tietday.chophep",
+    tenQuyen: "Cho phép / không chấp nhận chỉnh sửa",
+    tenNhomChucNang: "Quản lý sổ đầu bài",
+    moTa: "GVCN xử lý đề nghị chỉnh sửa của lớp chủ nhiệm",
+  },
+  {
+    maQuyen: "sotuan.xacnhan",
+    tenQuyen: "Xác nhận sổ đầu bài của tuần",
+    tenNhomChucNang: "Quản lý sổ đầu bài",
+    moTa: "GVCN xác nhận sổ tuần của lớp chủ nhiệm",
+  },
+  {
+    maQuyen: "sodaubai.tuchoi",
+    tenQuyen: "Từ chối sổ đầu bài",
+    tenNhomChucNang: "Quản lý sổ đầu bài",
+    moTa: "Trả lại sổ kèm lý do và phạm vi cần sửa",
+  },
+  {
+    maQuyen: "sodaubai.xacnhan",
+    tenQuyen: "Xác nhận sổ đầu bài năm học",
+    tenNhomChucNang: "Quản lý sổ đầu bài",
+    moTa: "Xác nhận sổ khi năm học kết thúc",
+  },
+  {
+    maQuyen: "sodaubai.khoa",
+    tenQuyen: "Khóa sổ đầu bài",
+    tenNhomChucNang: "Quản lý sổ đầu bài",
+    moTa: "Khóa sổ đã được BGH xác nhận",
+  },
+  {
+    maQuyen: "sodaubai.mokhoa",
+    tenQuyen: "Mở khóa sổ đầu bài",
+    tenNhomChucNang: "Quản lý sổ đầu bài",
+    moTa: "Mở khóa sổ trong phạm vi tuần, tiết được chọn",
+  },
+  {
+    maQuyen: "baocao.xem",
+    tenQuyen: "Xem báo cáo, thống kê",
+    tenNhomChucNang: "Báo cáo và thống kê",
+    moTa: "Xem báo cáo sổ đầu bài tổng hợp và các thống kê",
+  },
+  {
+    maQuyen: "baocao.xuat",
+    tenQuyen: "Xuất báo cáo",
+    tenNhomChucNang: "Báo cáo và thống kê",
+    moTa: "Xuất báo cáo ra tệp Excel, PDF, Word",
+  },
+];
 
-export const PERMISSION_GROUPS: {
-  module: string;
-  items: { key: string; label: string; roles: RoleCode[] }[];
-}[] = [
+export const QUYEN_MAP = Object.fromEntries(QUYEN.map((q) => [q.maQuyen, q])) as Record<
+  Permission,
+  Quyen
+>;
+
+const DANH_MUC: Permission[] = ["danhmuc.xem"];
+
+/** Phân quyền mặc định (bảng PQ và PQ_QUYEN). */
+export const PHAN_QUYEN_MAC_DINH: PhanQuyen[] = [
   {
-    module: "1. Quản trị hệ thống",
-    items: [
-      { key: "user.manage", label: "Quản lý tài khoản", roles: ["ADMIN"] },
-      { key: "role.manage", label: "Quản lý phân quyền", roles: ["ADMIN"] },
-      { key: "perm.manage", label: "Quản lý quyền", roles: ["ADMIN"] },
-      { key: "system.info", label: "Xem thông tin hệ thống", roles: ["ADMIN"] },
+    maPhanQuyen: "QTV",
+    tenPhanQuyen: "Quản trị viên",
+    quyen: [
+      "taikhoan.quanly",
+      "phanquyen.quanly",
+      "nhatky.xem",
+      "namhoc.quanly",
+      "tuanhoc.quanly",
+      "danhmuc.quanly",
+      ...DANH_MUC,
+      "sodaubai.xem.toantruong",
+      "sodaubai.mokhoa",
+      "baocao.xem",
+      "baocao.xuat",
     ],
   },
   {
-    module: "2. Quản lý danh mục và dữ liệu dạy học",
-    items: [
-      { key: "setup.view", label: "Xem dữ liệu dạy học", roles: ["ADMIN", "BGH", "TPT", "GVBM", "GVCN"] },
-      { key: "setup.manage", label: "Quản lý năm học, học kỳ, lớp", roles: ["ADMIN", "BGH"] },
-      { key: "ppct.upload", label: "Nhập PPCT", roles: ["ADMIN", "BGH"] },
-      { key: "tkb.upload", label: "Nhập TKB", roles: ["ADMIN", "BGH"] },
-      { key: "gen.confirm", label: "Hình thành dữ liệu tiết dạy và Sổ đầu bài", roles: ["ADMIN", "BGH"] },
+    maPhanQuyen: "BGH",
+    tenPhanQuyen: "Ban Giám hiệu",
+    quyen: [
+      "nhatky.xem",
+      "ngaynghi.quanly",
+      ...DANH_MUC,
+      "ppct.nhap",
+      "tkb.nhap",
+      "tietday.hinhthanh",
+      "sodaubai.xem.toantruong",
+      "sodaubai.tuchoi",
+      "sodaubai.xacnhan",
+      "sodaubai.khoa",
+      "sodaubai.mokhoa",
+      "baocao.xem",
+      "baocao.xuat",
     ],
   },
+  { maPhanQuyen: "TPT", tenPhanQuyen: "Tổng phụ trách", quyen: ["baocao.xem", "baocao.xuat"] },
   {
-    module: "3. Quản lý Sổ đầu bài",
-    items: [
-      { key: "book.view.all", label: "Xem Sổ đầu bài toàn trường", roles: ["ADMIN", "BGH", "TPT"] },
-      { key: "book.view.own", label: "Xem tiết dạy của mình", roles: ["GVBM"] },
-      { key: "book.view.class", label: "Xem Sổ đầu bài lớp chủ nhiệm", roles: ["GVCN"] },
-      { key: "book.edit", label: "Cập nhật thông tin tiết dạy", roles: ["GVBM"] },
-      { key: "book.confirm.gvbm", label: "Xác nhận tiết học", roles: ["GVBM"] },
-      { key: "book.confirm.gvcn", label: "Xác nhận Sổ đầu bài theo tuần", roles: ["GVCN"] },
-      { key: "book.confirm.bgh", label: "Xác nhận Sổ đầu bài", roles: ["BGH"] },
-      { key: "book.lock", label: "Khóa Sổ đầu bài", roles: ["BGH"] },
-      { key: "book.unlock", label: "Mở khóa Sổ đầu bài", roles: ["BGH"] },
-    ],
+    maPhanQuyen: "GVBM",
+    tenPhanQuyen: "Giáo viên bộ môn",
+    quyen: ["sodaubai.xem.phancong", "tietday.capnhat", "tietday.denghi"],
   },
   {
-    module: "4. Báo cáo và thống kê",
-    items: [
-      { key: "report.view", label: "Xem báo cáo và thống kê", roles: ["ADMIN", "BGH", "TPT"] },
+    maPhanQuyen: "GVCN",
+    tenPhanQuyen: "Giáo viên chủ nhiệm kiêm giáo viên bộ môn",
+    quyen: [
+      "sodaubai.xem.phancong",
+      "tietday.capnhat",
+      "tietday.denghi",
+      "tietday.chophep",
+      "sotuan.xacnhan",
     ],
   },
 ];
 
-export const PERMISSION_CATEGORIES = [
-  "Xem",
-  "Thêm",
-  "Sửa",
-  "Xóa",
-  "Xác nhận",
-  "Khóa",
-  "Mở khóa",
-];
-
-export function hasPerm(role: RoleCode, perm: Permission) {
-  return ROLE_PERMISSIONS[role].includes(perm);
-}
+export const ROLES: RoleCode[] = ["QTV", "BGH", "TPT", "GVBM", "GVCN"];

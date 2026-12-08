@@ -1,20 +1,17 @@
 import { NAV_GROUPS } from "@/components/layout/nav-config";
 import type { Permission } from "@/lib/types";
 
-export function getRoutePermissions(
-  pathname: string,
-): Permission[] | null {
+/** Quyền cần có để mở một đường dẫn; null = không giới hạn. */
+export function getRoutePermissions(pathname: string): Permission[] | null {
+  let best: { to: string; perms: Permission[] } | null = null;
   for (const group of NAV_GROUPS) {
     for (const item of group.items) {
       if (
-        pathname === item.to ||
-        pathname.startsWith(item.to + "/")
-      ) {
-        return item.perms;
-      }
+        (pathname === item.to || pathname.startsWith(item.to + "/")) &&
+        (!best || item.to.length > best.to.length)
+      )
+        best = item;
     }
   }
-
-  if (pathname.startsWith("/kiem-soat/")) return ["route.hidden"];
-  return null;
+  return best ? best.perms : null;
 }

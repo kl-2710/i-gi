@@ -1,249 +1,388 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { KeyRound, Pencil, Plus, ShieldCheck, Eye, Trash2 } from "lucide-react";
+import { KeyRound, MoreHorizontal, Pencil, Power, UserPlus } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
-import { FilterField, ScrollTable, SearchBar, TableCard, TableToolbar } from "@/components/common/DataTable";
-import { Pagination } from "@/components/common/Pagination";
-import { EmptyState, NoPermissionState } from "@/components/common/States";
-import { Pill } from "@/components/common/StatusBadge";
-import { ActionDialog } from "@/components/common/ActionDialog";
+import { Section, SimpleTable, Td } from "@/components/common/Card";
+import { SearchBar } from "@/components/common/DataTable";
+import { Pill, TaiKhoanBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { useApp } from "@/lib/app-state";
-import { ROLE_LABEL, ROLE_SHORT, type RoleCode, type UserAccount } from "@/lib/types";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { useApp, type LoiTaiKhoan } from "@/lib/app-state";
+import { norm } from "@/lib/csv";
+import { MAT_KHAU_MAC_DINH } from "@/lib/db";
+import { ROLES } from "@/lib/permissions";
+import { ROLE_FULL, ROLE_LABEL, type RoleCode, type TaiKhoan } from "@/lib/types";
 
 export const Route = createFileRoute("/_app/nguoi-dung/tai-khoan")({
-  head: () => ({
-    meta: [
-      { title: "Quản lý tài khoản — Sổ đầu bài THCS Khương Mai" },
-      { name: "description", content: "Quản lý tài khoản người dùng và phân quyền trong hệ thống sổ đầu bài." },
-      { property: "og:title", content: "Quản lý tài khoản" },
-      { property: "og:description", content: "Danh sách tài khoản người dùng hệ thống sổ đầu bài." },
-    ],
-  }),
-  component: AccountsPage,
+  head: () => ({ meta: [{ title: "Tài khoản — THCS Khương Mai" }] }),
+  component: TaiKhoanPage,
 });
 
-const PAGE_SIZE = 8;
+type Form = {
+  ma?: string | undefined;
+  tenDangNhap: string;
+  hoTen: string;
+  soDienThoai: string;
+  matKhau: string;
+  xacNhan: string;
+  maPhanQuyen: RoleCode;
+};
+type XacNhan = { loai: "trangthai" | "matkhau"; tk: TaiKhoan };
 
-function AccountsPage() {
-  const { can, accounts, deleteAccount } = useApp();
+function TaiKhoanPage() {
+  const { db, ix, me, themTaiKhoan, capNhatTaiKhoan, doiTrangThaiTaiKhoan, datLaiMatKhau } =
+    useApp();
   const [q, setQ] = useState("");
-  const [roleFilter, setRoleFilter] = useState("all");
-  const [page, setPage] = useState(1);
-  const [detail, setDetail] = useState<UserAccount | null>(null);
-  const [resetTarget, setResetTarget] = useState<UserAccount | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<UserAccount | null>(null);
-  const [createOpen, setCreateOpen] = useState(false);
+  const [loc, setLoc] = useState<RoleCode | "all">("all");
+  const [tt, setTT] = useState<"all" | "Hoạt động" | "Ngừng hoạt động">("all");
+  const [form, setForm] = useState<Form | null>(null);
+  const [loi, setLoi] = useState<LoiTaiKhoan>({});
+  const [xn, setXn] = useState<XacNhan | null>(null);
 
-  const filtered = useMemo(
+  const rows = useMemo(
     () =>
-      accounts.filter((a) => {
-        const text = `${a.code} ${a.fullName} ${a.username} ${a.phone} ${a.position}`.toLowerCase();
-        if (q && !text.includes(q.toLowerCase())) return false;
-        if (roleFilter === "GVBM" && !(a.roles.includes("GVBM") && !a.roles.includes("GVCN"))) return false;
-        if (roleFilter === "GVBM_GVCN" && !(a.roles.includes("GVBM") && a.roles.includes("GVCN"))) return false;
-        if (["ADMIN", "BGH", "TPT"].includes(roleFilter) && !a.roles.includes(roleFilter as RoleCode)) return false;
-        return true;
-      }),
-    [accounts, q, roleFilter],
+      db.taiKhoan
+        .map((tk) => ({ tk, gv: ix.gvByTk.get(tk.maTaiKhoan) }))
+        .filter(
+          (r) =>
+            (loc === "all" || r.tk.maPhanQuyen === loc) && (tt === "all" || r.tk.trangThai === tt),
+        )
+        .filter(
+          (r) =>
+            !q ||
+            norm(`${r.tk.tenDangNhap} ${r.gv?.tenGiaoVien ?? ""} ${r.tk.soDienThoai}`).includes(
+              norm(q),
+            ),
+        ),
+    [db.taiKhoan, ix, q, loc, tt],
   );
-  const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const dem = (r: RoleCode) => db.taiKhoan.filter((t) => t.maPhanQuyen === r).length;
 
-  if (!can("user.manage")) {
-    return (
-      <div>
-        <PageHeader title="Quản lý tài khoản" crumbs={[{ label: "Quản lý người dùng & phân quyền" }, { label: "Quản lý tài khoản" }]} />
-        <NoPermissionState message="Chỉ Quản trị viên được phép quản lý tài khoản người dùng." />
-      </div>
-    );
-  }
+  const luu = () => {
+    if (!form) return;
+    if (form.ma) {
+      const r = capNhatTaiKhoan(form.ma, form);
+      (r.ok ? toast.success : toast.error)(r.message);
+      if (r.ok) setForm(null);
+      return;
+    }
+    const r = themTaiKhoan(form);
+    setLoi(r.loi ?? {});
+    if (r.ok) {
+      toast.success(r.message);
+      setForm(null);
+    }
+  };
 
   return (
     <div>
       <PageHeader
-        title="Quản lý tài khoản"
-        description="Tài khoản → Phân quyền → Quyền → Chức năng được phép thực hiện"
-        crumbs={[{ label: "Quản lý người dùng & phân quyền" }, { label: "Quản lý tài khoản" }]}
+        title="Tài khoản"
+        crumbs={[{ label: "Quản trị hệ thống" }, { label: "Tài khoản" }]}
         actions={
-          <Button onClick={() => setCreateOpen(true)}>
-            <Plus className="size-4" />
+          <Button
+            onClick={() => {
+              setLoi({});
+              setForm({
+                tenDangNhap: "",
+                hoTen: "",
+                soDienThoai: "",
+                matKhau: MAT_KHAU_MAC_DINH,
+                xacNhan: MAT_KHAU_MAC_DINH,
+                maPhanQuyen: "GVBM",
+              });
+            }}
+          >
+            <UserPlus className="size-4" />
             Thêm tài khoản
           </Button>
         }
       />
 
-      <TableCard>
-        <TableToolbar>
-          <SearchBar value={q} onChange={(v) => { setQ(v); setPage(1); }} placeholder="Tìm theo tên, tên đăng nhập, số điện thoại..." />
-          <FilterField label="Phân quyền">
-            <Select value={roleFilter} onValueChange={(v) => { setRoleFilter(v); setPage(1); }}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
+      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {ROLES.map((r) => (
+          <button
+            key={r}
+            type="button"
+            onClick={() => setLoc(loc === r ? "all" : r)}
+            className={`rounded-xl border bg-card px-4 py-3 text-left shadow-card transition-colors hover:border-primary/50 ${loc === r ? "border-primary ring-1 ring-primary" : "border-border"}`}
+          >
+            <p className="text-xs text-muted-foreground">{ROLE_LABEL[r]}</p>
+            <p className="text-2xl font-semibold tabular-nums">{dem(r)}</p>
+          </button>
+        ))}
+      </div>
+
+      <Section
+        title={`${rows.length} tài khoản`}
+        actions={
+          <>
+            <SearchBar
+              value={q}
+              onChange={setQ}
+              placeholder="Tên đăng nhập, họ tên, SĐT…"
+              className="w-64"
+            />
+            <Select value={tt} onValueChange={(v) => setTT(v as typeof tt)}>
+              <SelectTrigger className="w-44">
+                <SelectValue />
+              </SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Tất cả phân quyền</SelectItem>
-                <SelectItem value="ADMIN">Quản trị viên</SelectItem>
-                <SelectItem value="BGH">Ban Giám hiệu</SelectItem>
-                <SelectItem value="TPT">Tổng phụ trách</SelectItem>
-                <SelectItem value="GVBM">Giáo viên bộ môn</SelectItem>
-                <SelectItem value="GVBM_GVCN">Giáo viên chủ nhiệm kiêm giáo viên bộ môn</SelectItem>
+                <SelectItem value="all">Mọi trạng thái</SelectItem>
+                <SelectItem value="Hoạt động">Hoạt động</SelectItem>
+                <SelectItem value="Ngừng hoạt động">Ngừng hoạt động</SelectItem>
               </SelectContent>
             </Select>
-          </FilterField>
-        </TableToolbar>
+          </>
+        }
+      >
+        <SimpleTable
+          head={["Tên đăng nhập", "Họ và tên", "Số điện thoại", "Phân quyền", "Trạng thái", ""]}
+          minWidth={860}
+        >
+          {rows.map(({ tk, gv }) => (
+            <tr key={tk.maTaiKhoan} className="hover:bg-muted/30">
+              <Td>
+                <span className="font-mono text-xs">{tk.tenDangNhap}</span>
+                {tk.yeuCauDoiMatKhau && (
+                  <Pill tone="warning" className="ml-2">
+                    Chờ đổi mật khẩu
+                  </Pill>
+                )}
+                {tk.maTaiKhoan === me?.tk.maTaiKhoan && (
+                  <Pill tone="primary" className="ml-2">
+                    Bạn
+                  </Pill>
+                )}
+              </Td>
+              <Td className="font-medium">{gv?.tenGiaoVien}</Td>
+              <Td className="tabular-nums">{tk.soDienThoai}</Td>
+              <Td className="text-xs">{ROLE_FULL[tk.maPhanQuyen]}</Td>
+              <Td>
+                <TaiKhoanBadge status={tk.trangThai} />
+              </Td>
+              <Td className="text-right">
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button size="icon" variant="ghost" className="size-8" aria-label="Thao tác">
+                      <MoreHorizontal className="size-4" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem
+                      onClick={() =>
+                        setForm({
+                          ma: tk.maTaiKhoan,
+                          tenDangNhap: tk.tenDangNhap,
+                          hoTen: gv?.tenGiaoVien ?? "",
+                          soDienThoai: tk.soDienThoai,
+                          matKhau: "",
+                          xacNhan: "",
+                          maPhanQuyen: tk.maPhanQuyen,
+                        })
+                      }
+                    >
+                      <Pencil className="size-4" />
+                      Cập nhật thông tin
+                    </DropdownMenuItem>
+                    <DropdownMenuItem onClick={() => setXn({ loai: "matkhau", tk })}>
+                      <KeyRound className="size-4" />
+                      Đặt lại mật khẩu
+                    </DropdownMenuItem>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      disabled={tk.maTaiKhoan === me?.tk.maTaiKhoan}
+                      className={tk.trangThai === "Hoạt động" ? "text-destructive" : ""}
+                      onClick={() => setXn({ loai: "trangthai", tk })}
+                    >
+                      <Power className="size-4" />
+                      {tk.trangThai === "Hoạt động" ? "Ngừng hoạt động" : "Kích hoạt lại"}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              </Td>
+            </tr>
+          ))}
+        </SimpleTable>
+      </Section>
 
-        {pageRows.length === 0 ? (
-          <EmptyState />
-        ) : (
-          <ScrollTable>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Mã tài khoản</TableHead>
-                  <TableHead>Họ và tên</TableHead>
-                  <TableHead>Tên đăng nhập</TableHead>
-                  <TableHead>Số điện thoại</TableHead>
-                  <TableHead>Chức vụ</TableHead>
-                  <TableHead>Phân quyền</TableHead>
-                  <TableHead>Ngày cập nhật</TableHead>
-                  <TableHead className="text-right">Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {pageRows.map((a) => (
-                  <TableRow key={a.id}>
-                    <TableCell className="font-mono text-xs">{a.code}</TableCell>
-                    <TableCell className="whitespace-nowrap font-medium">{a.fullName}</TableCell>
-                    <TableCell>{a.username}</TableCell>
-                    <TableCell className="text-muted-foreground">{a.phone}</TableCell>
-                    <TableCell className="whitespace-nowrap">{a.position}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap gap-1">
-                        <Pill tone="info">{a.roles.includes("GVBM") && a.roles.includes("GVCN") ? "Giáo viên chủ nhiệm kiêm giáo viên bộ môn" : a.roles.includes("GVBM") ? "Giáo viên bộ môn" : ROLE_LABEL[a.roles[0]!]}</Pill>
-                      </div>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap text-muted-foreground">{a.updatedAt}</TableCell>
-                    <TableCell>
-                      <div className="flex justify-end gap-1">
-                        <Button variant="ghost" size="icon" title="Xem chi tiết" onClick={() => setDetail(a)}>
-                          <Eye className="size-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" title="Sửa" onClick={() => setDetail(a)}>
-                          <Pencil className="size-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" title="Đặt lại mật khẩu" onClick={() => setResetTarget(a)}>
-                          <KeyRound className="size-4" />
-                        </Button>
-                        <Button variant="ghost" size="icon" title="Xóa tài khoản" onClick={() => setDeleteTarget(a)}>
-                          <Trash2 className="size-4 text-destructive" />
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </ScrollTable>
-        )}
-        <Pagination page={page} pageSize={PAGE_SIZE} total={filtered.length} onChange={setPage} />
-      </TableCard>
-
-      <Dialog open={!!detail} onOpenChange={(v) => !v && setDetail(null)}>
+      <Dialog open={!!form} onOpenChange={(v) => !v && setForm(null)}>
         <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle>Thông tin tài khoản</DialogTitle>
-            <DialogDescription>Cập nhật thông tin tài khoản và phân quyền được gán.</DialogDescription>
+            <DialogTitle>{form?.ma ? "Cập nhật tài khoản" : "Thêm tài khoản"}</DialogTitle>
+            <DialogDescription>
+              {form?.ma
+                ? `Tên đăng nhập ${form.tenDangNhap} không thay đổi được.`
+                : "Hệ thống tạo đồng thời hồ sơ giáo viên gắn với tài khoản."}
+            </DialogDescription>
           </DialogHeader>
-          {detail && (
+          {form && (
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Họ và tên</Label>
-                <Input defaultValue={detail.fullName} maxLength={100} />
-              </div>
-              <div className="space-y-1.5">
-                <Label>Tên đăng nhập</Label>
-                <Input defaultValue={detail.username} disabled />
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label>Số điện thoại</Label>
-                <Input defaultValue={detail.phone} maxLength={255} />
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label>Chức vụ</Label>
-                <Input defaultValue={detail.position} maxLength={120} />
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label>Phân quyền được gán</Label>
-                <div className="flex flex-wrap gap-1.5 rounded-md border border-border p-2">
-                  <Pill tone="info"><ShieldCheck className="size-3" />{detail.roles.includes("GVBM") && detail.roles.includes("GVCN") ? "Giáo viên chủ nhiệm kiêm giáo viên bộ môn" : detail.roles.includes("GVBM") ? "Giáo viên bộ môn" : ROLE_LABEL[detail.roles[0]!]}</Pill>
-                </div>
-              </div>
+              <Truong label="Tên đăng nhập" loi={loi.tenDangNhap}>
+                <Input
+                  value={form.tenDangNhap}
+                  disabled={!!form.ma}
+                  placeholder="vd: hoa.nguyen"
+                  onChange={(e) => setForm({ ...form, tenDangNhap: e.target.value })}
+                />
+              </Truong>
+              <Truong label="Họ và tên" loi={loi.hoTen}>
+                <Input
+                  value={form.hoTen}
+                  onChange={(e) => setForm({ ...form, hoTen: e.target.value })}
+                />
+              </Truong>
+              <Truong label="Số điện thoại" loi={loi.soDienThoai}>
+                <Input
+                  value={form.soDienThoai}
+                  inputMode="numeric"
+                  maxLength={10}
+                  onChange={(e) =>
+                    setForm({ ...form, soDienThoai: e.target.value.replace(/\D/g, "") })
+                  }
+                />
+              </Truong>
+              <Truong label="Phân quyền">
+                <Select
+                  value={form.maPhanQuyen}
+                  onValueChange={(v) => setForm({ ...form, maPhanQuyen: v as RoleCode })}
+                >
+                  <SelectTrigger>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {ROLES.map((r) => (
+                      <SelectItem key={r} value={r}>
+                        {ROLE_FULL[r]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Truong>
+              {!form.ma && (
+                <>
+                  <Truong label="Mật khẩu ban đầu" loi={loi.matKhau}>
+                    <Input
+                      value={form.matKhau}
+                      onChange={(e) => setForm({ ...form, matKhau: e.target.value })}
+                    />
+                  </Truong>
+                  <Truong label="Xác nhận mật khẩu" loi={loi.xacNhan}>
+                    <Input
+                      value={form.xacNhan}
+                      onChange={(e) => setForm({ ...form, xacNhan: e.target.value })}
+                    />
+                  </Truong>
+                  <p className="text-xs text-muted-foreground sm:col-span-2">
+                    Mặc định là mật khẩu chung của trường. Người dùng bắt buộc đổi ở lần đăng nhập
+                    đầu tiên.
+                  </p>
+                </>
+              )}
+              {form.ma && (form.maPhanQuyen === "GVCN" || form.maPhanQuyen === "GVBM") && (
+                <p className="text-xs text-muted-foreground sm:col-span-2">
+                  Phân quyền GVBM / GVCN được đồng bộ tự động khi phân công chủ nhiệm ở trang Khối –
+                  Lớp.
+                </p>
+              )}
             </div>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDetail(null)}>Đóng</Button>
-            <Button onClick={() => { setDetail(null); toast.success("Đã lưu thông tin tài khoản"); }}>Lưu thay đổi</Button>
+            <Button variant="outline" onClick={() => setForm(null)}>
+              Hủy
+            </Button>
+            <Button onClick={luu}>Lưu</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Thêm tài khoản mới</DialogTitle>
-            <DialogDescription>Gán một phân quyền cho tài khoản trước khi sử dụng hệ thống.</DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5"><Label>Họ và tên</Label><Input placeholder="Nguyễn Văn A" maxLength={100} /></div>
-            <div className="space-y-1.5"><Label>Tên đăng nhập</Label><Input placeholder="a.nguyen" maxLength={64} /></div>
-            <div className="space-y-1.5 sm:col-span-2"><Label>Số điện thoại</Label><Input placeholder="a.nguyen" maxLength={255} /></div>
-            <div className="space-y-1.5 sm:col-span-2"><Label>Chức vụ</Label><Input placeholder="Giáo viên Toán" maxLength={120} /></div>
-            <div className="space-y-1.5 sm:col-span-2">
-              <Label>Phân quyền</Label>
-              <Select defaultValue="GVBM_GVCN">
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="ADMIN">Quản trị viên</SelectItem>
-                  <SelectItem value="BGH">Ban Giám hiệu</SelectItem>
-                  <SelectItem value="TPT">Tổng phụ trách</SelectItem>
-                  <SelectItem value="GVBM">Giáo viên bộ môn</SelectItem>
-                  <SelectItem value="GVBM_GVCN">Giáo viên chủ nhiệm kiêm giáo viên bộ môn</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setCreateOpen(false)}>Hủy</Button>
-            <Button onClick={() => { setCreateOpen(false); toast.success("Đã tạo tài khoản mới (dữ liệu mẫu)"); }}>Tạo tài khoản</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <AlertDialog open={!!xn} onOpenChange={(v) => !v && setXn(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {xn?.loai === "matkhau"
+                ? `Đặt lại mật khẩu cho ${xn.tk.tenDangNhap}?`
+                : xn?.tk.trangThai === "Hoạt động"
+                  ? `Ngừng hoạt động ${xn.tk.tenDangNhap}?`
+                  : `Kích hoạt lại ${xn?.tk.tenDangNhap}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              {xn?.loai === "matkhau"
+                ? `Mật khẩu được đặt về mặc định "${MAT_KHAU_MAC_DINH}". Người dùng phải đổi mật khẩu ở lần đăng nhập tiếp theo.`
+                : xn?.tk.trangThai === "Hoạt động"
+                  ? "Người dùng sẽ không đăng nhập được. Dữ liệu tiết dạy đã ghi được giữ nguyên."
+                  : "Người dùng có thể đăng nhập trở lại."}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (!xn) return;
+                const r =
+                  xn.loai === "matkhau"
+                    ? datLaiMatKhau(xn.tk.maTaiKhoan)
+                    : doiTrangThaiTaiKhoan(xn.tk.maTaiKhoan);
+                (r.ok ? toast.success : toast.error)(r.message);
+              }}
+            >
+              Đồng ý
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}
 
-      <ActionDialog
-        open={!!deleteTarget}
-        onOpenChange={(v) => !v && setDeleteTarget(null)}
-        title="Xóa tài khoản"
-        description={`Xóa tài khoản ${deleteTarget?.fullName ?? ""} khỏi hệ thống?`}
-        confirmLabel="Xóa tài khoản"
-        requireReason
-        reasonLabel="Lý do xóa"
-        onConfirm={() => { if (deleteTarget) { deleteAccount(deleteTarget.id); setDeleteTarget(null); toast.success("Đã xóa tài khoản"); } }}
-      />
-
-      <ActionDialog
-        open={!!resetTarget}
-        onOpenChange={(v) => !v && setResetTarget(null)}
-        title="Đặt lại mật khẩu"
-        description={`Đặt lại mật khẩu cho tài khoản ${resetTarget?.fullName ?? ""}.`}
-        confirmLabel="Đặt lại mật khẩu"
-        requireReason
-        reasonLabel="Lý do đặt lại"
-        onConfirm={() => toast.success("Đã đặt lại mật khẩu cho tài khoản")}
-      />
+function Truong({
+  label,
+  loi,
+  children,
+}: {
+  label: string;
+  loi?: string | undefined;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label>{label}</Label>
+      {children}
+      {loi && <p className="text-xs text-destructive">{loi}</p>}
     </div>
   );
 }

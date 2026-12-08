@@ -1,265 +1,173 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, Save } from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
-import { FilterField, ScrollTable, SearchBar, TableCard, TableToolbar } from "@/components/common/DataTable";
-import { EmptyState, NoPermissionState } from "@/components/common/States";
-import { Pill } from "@/components/common/StatusBadge";
+import { ChiXem, Section } from "@/components/common/Card";
+import { FormDialog } from "@/components/common/FormDialog";
+import { SoBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { useApp } from "@/lib/app-state";
-import { CLASSES, NAM_HOC } from "@/lib/mock-data";
-
-type ClassRow = {
-  code: string;
-  name: string;
-  grade: string;
-  gvcn: string;
-  year: string;
-  active: boolean;
-};
 
 export const Route = createFileRoute("/_app/day-hoc/lop")({
-  head: () => ({
-    meta: [
-      { title: "Danh sách lớp — Sổ đầu bài THCS Khương Mai" },
-      { name: "description", content: "Danh sách lớp học, khối và giáo viên chủ nhiệm theo năm học." },
-      { property: "og:title", content: "Danh sách lớp" },
-      { property: "og:description", content: "Quản lý lớp học của Trường THCS Khương Mai." },
-    ],
-  }),
-  component: ClassPage,
+  head: () => ({ meta: [{ title: "Khối – Lớp — THCS Khương Mai" }] }),
+  component: LopPage,
 });
 
-const HISTORICAL_ROWS: ClassRow[] = [
-  ...CLASSES.map((c) => ({
-    code: c.code,
-    name: c.name,
-    grade: c.grade,
-    gvcn: c.gvcn,
-    year: "2025 - 2026",
-    active: false,
-  })),
-  ...CLASSES.map((c) => ({
-    code: c.code.replace(/^L/, "H"),
-    name: c.name,
-    grade: c.grade,
-    gvcn: c.gvcn,
-    year: "2024 - 2025",
-    active: false,
-  })),
-];
+type Form = { maLop?: string | undefined; tenLop: string; maKhoi: string; maGiaoVien: string };
 
-const INITIAL_ROWS: ClassRow[] = CLASSES.map((c) => ({
-  code: c.code,
-  name: c.name,
-  grade: c.grade,
-  gvcn: c.gvcn,
-  year: NAM_HOC,
-  active: true,
-}));
-
-const GRADE_OPTIONS = ["Khối 6", "Khối 7", "Khối 8", "Khối 9"];
-
-function ClassPage() {
-  const { can } = useApp();
-  const [rows, setRows] = useState<ClassRow[]>(INITIAL_ROWS);
-  const [q, setQ] = useState("");
-  const [grade, setGrade] = useState("all");
-  const [selectedYear, setSelectedYear] = useState(NAM_HOC);
-  const [open, setOpen] = useState(false);
-  const [className, setClassName] = useState("");
-  const [classGrade, setClassGrade] = useState("Khối 6");
-
-  const allRows = useMemo(() => [...INITIAL_ROWS, ...HISTORICAL_ROWS], []);
-  const availableYears = useMemo(
-    () => Array.from(new Set(allRows.map((r) => r.year))).sort((a, b) => b.localeCompare(a)),
-    [allRows],
+function LopPage() {
+  const { db, ix, can, namHoc, luuLop } = useApp();
+  const quanLy = can("danhmuc.quanly");
+  const [form, setForm] = useState<Form | null>(null);
+  const lops = useMemo(
+    () => db.lop.filter((l) => l.maNamHoc === namHoc.maNamHoc),
+    [db.lop, namHoc],
   );
-
-  const availableClassNames = useMemo(
-    () => rows.map((r) => r.name.toLowerCase()),
-    [rows],
-  );
-
-  if (!can("setup.view")) {
+  const daCN = new Set(lops.map((l) => l.maGiaoVien));
+  const dsGV = db.giaoVien.filter((g) => {
+    const tk = ix.tk.get(g.maTaiKhoan);
     return (
-      <div>
-        <PageHeader title="Lớp" crumbs={[{ label: "Quản lý danh mục và dữ liệu dạy học" }, { label: "Lớp" }]} />
-        <NoPermissionState />
-      </div>
+      tk && (tk.maPhanQuyen === "GVBM" || tk.maPhanQuyen === "GVCN") && tk.trangThai === "Hoạt động"
     );
-  }
-
-  const filteredRows = rows.filter(
-    (c) =>
-      c.year === selectedYear &&
-      (grade === "all" || c.grade === grade) &&
-      `${c.code} ${c.name} ${c.gvcn}`.toLowerCase().includes(q.toLowerCase()),
-  );
-
-  const resetForm = () => {
-    setClassName("");
-    setClassGrade("Khối 6");
-  };
-
-  const openAdd = () => {
-    resetForm();
-    setOpen(true);
-  };
-
-  const saveClass = () => {
-    const name = className.trim();
-    const gradeNumber = classGrade.replace(/\D/g, "");
-    const normalizedName = name.replace(/\s+/g, "").toUpperCase();
-    const code = normalizedName.startsWith(gradeNumber)
-      ? `L${normalizedName}`
-      : `L${gradeNumber}${normalizedName}`;
-
-    if (!name || !classGrade) {
-      toast.error("Thông tin không hợp lệ");
-      return;
-    }
-
-    if (availableClassNames.includes(name.toLowerCase()) || rows.some((r) => r.code.toLowerCase() === code.toLowerCase())) {
-      toast.error("Thông tin không hợp lệ");
-      return;
-    }
-
-    setRows((prev) => [
-      ...prev,
-      {
-        code,
-        name,
-        grade: classGrade,
-        // GVCN được hình thành từ dữ liệu TKB, không nhập lại tại biểu mẫu thêm lớp.
-        gvcn: "Chưa xác định",
-        year: NAM_HOC,
-        active: true,
-      },
-    ]);
-    setOpen(false);
-    toast.success(`Đã thêm lớp ${name} vào năm học ${NAM_HOC}.`);
-  };
+  });
 
   return (
-    <div className="space-y-5">
+    <div>
       <PageHeader
-        title="Lớp"
-        description={`Danh sách lớp học của năm học ${selectedYear}.`}
-        crumbs={[{ label: "Quản lý danh mục và dữ liệu dạy học" }, { label: "Lớp" }]}
+        title="Khối – Lớp"
+        crumbs={[{ label: "Thiết lập dạy học" }, { label: "Khối – Lớp" }]}
         actions={
-          can("setup.manage") && selectedYear === NAM_HOC ? (
-            <Button onClick={openAdd}>
+          quanLy &&
+          namHoc.trangThai !== "Đã kết thúc" && (
+            <Button onClick={() => setForm({ tenLop: "", maKhoi: "K6", maGiaoVien: "" })}>
               <Plus className="size-4" />
               Thêm lớp
             </Button>
-          ) : null
+          )
         }
       />
+      {!quanLy && (
+        <ChiXem>
+          Bạn chỉ được xem. Quản trị viên thêm lớp học và phân công giáo viên chủ nhiệm.
+        </ChiXem>
+      )}
 
-      <TableCard>
-        <TableToolbar>
-          <SearchBar value={q} onChange={setQ} placeholder="Tìm theo mã lớp, tên lớp, GVCN..." />
-          <FilterField label="Năm học">
-            <Select value={selectedYear} onValueChange={(v) => { setSelectedYear(v); setGrade("all"); }}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                {availableYears.map((y) => (
-                  <SelectItem key={y} value={y}>{y}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FilterField>
-          <FilterField label="Khối">
-            <Select value={grade} onValueChange={setGrade}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tất cả khối</SelectItem>
-                {GRADE_OPTIONS.map((g) => (
-                  <SelectItem key={g} value={g}>{g}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </FilterField>
-        </TableToolbar>
+      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
+        {db.khoi.map((k) => {
+          const ds = lops.filter((l) => l.maKhoi === k.maKhoi);
+          return (
+            <Section
+              key={k.maKhoi}
+              title={k.tenKhoi}
+              description={`${ds.length} lớp · năm học ${namHoc.tenNamHoc}`}
+            >
+              <ul className="divide-y divide-border">
+                {ds.map((l) => {
+                  const so = ix.soByLop.get(l.maLop);
+                  return (
+                    <li key={l.maLop} className="flex items-center gap-3 px-4 py-3">
+                      <div className="flex size-10 items-center justify-center rounded-lg bg-navy text-sm font-bold text-navy-foreground">
+                        {l.tenLop}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium">
+                          {ix.gv.get(l.maGiaoVien)?.tenGiaoVien}
+                        </p>
+                        <p className="text-xs text-muted-foreground">Giáo viên chủ nhiệm</p>
+                      </div>
+                      {so && <SoBadge status={so.trangThai} className="hidden sm:inline-flex" />}
+                    </li>
+                  );
+                })}
+                {ds.length === 0 && (
+                  <li className="px-4 py-6 text-center text-sm text-muted-foreground">
+                    Chưa có lớp
+                  </li>
+                )}
+              </ul>
+            </Section>
+          );
+        })}
+      </div>
 
-        {filteredRows.length === 0 ? (
-          <EmptyState />
-        ) : (
-          <ScrollTable>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Mã lớp</TableHead>
-                  <TableHead>Tên lớp</TableHead>
-                  <TableHead>Khối</TableHead>
-                  <TableHead>Giáo viên chủ nhiệm</TableHead>
-                  <TableHead>Năm học</TableHead>
-                  <TableHead>Trạng thái</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filteredRows.map((c) => (
-                  <TableRow key={c.code}>
-                    <TableCell className="font-mono text-xs">{c.code}</TableCell>
-                    <TableCell className="font-medium">{c.name}</TableCell>
-                    <TableCell>{c.grade}</TableCell>
-                    <TableCell className="whitespace-nowrap">{c.gvcn}</TableCell>
-                    <TableCell>{c.year}</TableCell>
-                    <TableCell><Pill tone={c.active ? "success" : "danger"}>{c.active ? "Đang hoạt động" : "Ngừng hoạt động"}</Pill></TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </ScrollTable>
-        )}
-      </TableCard>
-
-      <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>Thêm lớp</DialogTitle>
-          </DialogHeader>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label htmlFor="class-name">Tên lớp</Label>
-              <Input id="class-name" value={className} onChange={(e) => setClassName(e.target.value)} placeholder="Ví dụ: 6A3" maxLength={20} />
-            </div>
-
+      <FormDialog
+        open={!!form}
+        title="Thêm lớp học"
+        description={`Năm học ${namHoc.tenNamHoc}`}
+        onClose={() => setForm(null)}
+        onSave={() => {
+          const r = luuLop({ ...form!, maNamHoc: namHoc.maNamHoc });
+          (r.ok ? toast.success : toast.error)(r.message);
+          if (r.ok) setForm(null);
+        }}
+      >
+        {form && (
+          <>
             <div className="space-y-1.5">
               <Label>Khối</Label>
-              <Select value={classGrade} onValueChange={setClassGrade}>
-                <SelectTrigger><SelectValue placeholder="Chọn khối" /></SelectTrigger>
+              <Select value={form.maKhoi} onValueChange={(v) => setForm({ ...form, maKhoi: v })}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
                 <SelectContent>
-                  {GRADE_OPTIONS.map((g) => (
-                    <SelectItem key={g} value={g}>{g}</SelectItem>
+                  {db.khoi.map((k) => (
+                    <SelectItem key={k.maKhoi} value={k.maKhoi}>
+                      {k.tenKhoi}
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
-
             <div className="space-y-1.5">
-              <Label>Năm học</Label>
-              <Input value={NAM_HOC} disabled />
+              <Label>Tên lớp</Label>
+              <Input
+                value={form.tenLop}
+                placeholder={`${form.maKhoi.slice(1)}A3`}
+                maxLength={20}
+                onChange={(e) => setForm({ ...form, tenLop: e.target.value })}
+              />
             </div>
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setOpen(false)}>Hủy</Button>
-            <Button onClick={saveClass}>
-              <Save className="size-4" />
-              Lưu lớp
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            <div className="space-y-1.5 sm:col-span-2">
+              <Label>Giáo viên chủ nhiệm</Label>
+              <Select
+                value={form.maGiaoVien}
+                onValueChange={(v) => setForm({ ...form, maGiaoVien: v })}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Chọn giáo viên" />
+                </SelectTrigger>
+                <SelectContent>
+                  {dsGV.map((g) => (
+                    <SelectItem
+                      key={g.maGiaoVien}
+                      value={g.maGiaoVien}
+                      disabled={daCN.has(g.maGiaoVien) && g.maGiaoVien !== form.maGiaoVien}
+                    >
+                      {g.tenGiaoVien}
+                      {daCN.has(g.maGiaoVien) && g.maGiaoVien !== form.maGiaoVien
+                        ? ` (đang CN ${lops.find((l) => l.maGiaoVien === g.maGiaoVien)?.tenLop})`
+                        : ""}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Tài khoản của GVCN ở năm học hiện tại tự chuyển sang phân quyền "GVCN kiêm GVBM".
+              </p>
+            </div>
+          </>
+        )}
+      </FormDialog>
     </div>
   );
 }

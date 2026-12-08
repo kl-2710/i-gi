@@ -1,165 +1,257 @@
-export type RoleCode = "ADMIN" | "BGH" | "TPT" | "GVBM" | "GVCN";
+/**
+ * Kiểu dữ liệu bám theo thiết kế cơ sở dữ liệu (PTTKHT – Chương 3, mục 3.2.3 / 3.3).
+ * Tên trường dùng camelCase của tên cột tương ứng để sau này nối với API.
+ */
+
+// ---------------------------------------------------------------- Phân quyền
+/** Mã phân quyền (bảng PQ). Mỗi tài khoản thuộc đúng một phân quyền. */
+export type RoleCode = "QTV" | "BGH" | "TPT" | "GVBM" | "GVCN";
 
 export const ROLE_LABEL: Record<RoleCode, string> = {
-  ADMIN: "Quản trị viên",
+  QTV: "Quản trị viên",
   BGH: "Ban Giám hiệu",
   TPT: "Tổng phụ trách",
   GVBM: "Giáo viên bộ môn",
-  GVCN: "Giáo viên chủ nhiệm",
+  GVCN: "GVCN kiêm GVBM",
 };
 
-export const ROLE_SHORT: Record<RoleCode, string> = {
-  ADMIN: "Admin",
+export const ROLE_FULL: Record<RoleCode, string> = {
+  QTV: "Quản trị viên",
   BGH: "Ban Giám hiệu",
-  TPT: "TPT",
-  GVBM: "GVBM",
-  GVCN: "GVCN",
+  TPT: "Tổng phụ trách",
+  GVBM: "Giáo viên bộ môn",
+  GVCN: "Giáo viên chủ nhiệm kiêm giáo viên bộ môn",
 };
 
+/** Mã quyền (bảng QUYEN). */
 export type Permission =
-  | "user.manage"
-  | "role.manage"
-  | "perm.manage"
-  | "system.info"
-  | "setup.view"
-  | "setup.manage"
-  | "ppct.upload"
-  | "tkb.upload"
-  | "gen.confirm"
-  | "book.view.all"
-  | "book.view.own"
-  | "book.view.class"
-  | "book.edit"
-  | "book.confirm.gvbm"
-  | "book.confirm.gvcn"
-  | "book.confirm.bgh"
-  | "book.lock"
-  | "book.unlock"
-  | "report.view"
-  | "route.hidden"
-  | "audit.view"
-  // Legacy permissions kept so old, hidden routes continue to compile.
-  | "ctrl.check"
-  | "ctrl.approve"
-  | "ctrl.request_fix"
-  | "ctrl.lock"
-  | "ctrl.unlock"
-  | "ctrl.archive"
-  | "ctrl.restore";
+  | "taikhoan.quanly"
+  | "phanquyen.quanly"
+  | "nhatky.xem"
+  | "namhoc.quanly"
+  | "tuanhoc.quanly"
+  | "ngaynghi.quanly"
+  | "danhmuc.xem"
+  | "danhmuc.quanly"
+  | "ppct.nhap"
+  | "tkb.nhap"
+  | "tietday.hinhthanh"
+  | "sodaubai.xem.toantruong"
+  | "sodaubai.xem.phancong"
+  | "tietday.capnhat"
+  | "tietday.denghi"
+  | "tietday.chophep"
+  | "sotuan.xacnhan"
+  | "sodaubai.tuchoi"
+  | "sodaubai.xacnhan"
+  | "sodaubai.khoa"
+  | "sodaubai.mokhoa"
+  | "baocao.xem"
+  | "baocao.xuat";
 
-export interface UserAccount {
-  id: string;
-  code: string;
-  fullName: string;
-  username: string;
-  phone: string;
-  teacherId?: string;
-  position: string;
-  roles: RoleCode[];
-  updatedAt: string;
-  homeroomClass?: string;
-  subjects?: string[];
+export interface Quyen {
+  maQuyen: Permission;
+  tenQuyen: string;
+  tenNhomChucNang: string;
+  moTa: string;
 }
 
-export type BookStatus =
-  | "he_thong_tao"
-  | "chua_hoan_thien"
-  | "da_cap_nhat"
-  | "xac_nhan_gvbm"
-  | "xac_nhan_gvcn"
-  | "xac_nhan_bgh"
-  | "da_khoa"
-  | "yeu_cau_chinh_sua"
-  // Legacy states kept for compatibility with hidden legacy routes.
-  | "cho_kiem_tra"
-  | "da_kiem_tra"
-  | "cho_duyet"
-  | "da_duyet"
-  | "da_luu_tru"
-  | "da_khoi_phuc";
-
-export const STATUS_LABEL: Record<BookStatus, string> = {
-  he_thong_tao: "Được hệ thống tạo",
-  chua_hoan_thien: "Chưa hoàn thiện",
-  da_cap_nhat: "Đã cập nhật",
-  xac_nhan_gvbm: "Đã xác nhận GVBM",
-  xac_nhan_gvcn: "Đã xác nhận GVCN",
-  xac_nhan_bgh: "Đã xác nhận BGH",
-  da_khoa: "Đã khóa",
-  yeu_cau_chinh_sua: "Yêu cầu chỉnh sửa",
-  cho_kiem_tra: "Chờ kiểm tra",
-  da_kiem_tra: "Đã kiểm tra",
-  cho_duyet: "Chờ duyệt",
-  da_duyet: "Đã duyệt",
-  da_luu_tru: "Đã lưu trữ",
-  da_khoi_phuc: "Đã khôi phục",
-};
-
-export interface Attachment {
-  id: string;
-  name: string;
-  type: string;
-  size: string;
-  uploadedBy: string;
-  uploadedAt: string;
+export interface PhanQuyen {
+  maPhanQuyen: RoleCode;
+  tenPhanQuyen: string;
+  quyen: Permission[]; // PQ_QUYEN
 }
 
-export interface AbsentStudent {
-  name: string;
-  reason: string;
+// ---------------------------------------------------------------- Tài khoản
+export type TrangThaiTaiKhoan = "Hoạt động" | "Ngừng hoạt động";
+
+export interface TaiKhoan {
+  maTaiKhoan: string;
+  tenDangNhap: string;
+  /** Mật khẩu mô phỏng (bản thật lưu chuỗi băm). */
+  matKhau: string;
+  soDienThoai: string;
+  trangThai: TrangThaiTaiKhoan;
+  yeuCauDoiMatKhau: boolean;
+  maPhanQuyen: RoleCode;
 }
 
-export interface LessonBook {
-  id: string;
-  code: string;
-  date: string;
-  weekday: string;
-  weekNumber: number;
-  weekStart: string;
-  weekEnd: string;
-  period: number;
-  className: string;
-  grade: string;
-  subject: string;
-  teacher: string;
-  teacherId: string;
-  ppctNo: number;
-  plannedContent: string;
-  totalStudents: number;
-  absentCount: number | null;
-  comment: string;
-  score: number | null;
-  rank: "A" | "B" | "C" | "D" | null;
-  status: BookStatus;
-  gvbmConfirm?: { by: string; at: string };
-  // This field is only a display mirror of the weekly confirmation in the mock prototype.
-  gvcnConfirm?: { by: string; at: string };
-  checkedBy?: { by: string; at: string };
-  approvedBy?: { by: string; at: string };
-  lockedBy?: { by: string; at: string };
-  archivedBy?: { by: string; at: string };
-  fixReason?: string;
-  year: string;
-  semester: string;
+export interface GiaoVien {
+  maGiaoVien: string;
+  tenGiaoVien: string;
+  maTaiKhoan: string;
 }
 
-export interface AuditEntry {
-  id: string;
-  at: string;
-  actor: string;
-  role: RoleCode;
-  action: string;
-  target: string;
-  recordCode: string;
-  from: string;
-  to: string;
-  reason: string;
+export interface NhatKy {
+  maNhatKy: string;
+  thoiDiem: string; // ISO
+  hanhDong: string;
+  doiTuong: string;
+  maDoiTuong: string;
+  noiDung: string;
+  maTaiKhoan: string;
 }
 
-export interface AppNotification {
-  id: string;
-  roles: RoleCode[];
-  title: string;
-  time: string;
-  type: "info" | "warning" | "success";
+export interface ThongBao {
+  maThongBao: string;
+  tieuDe: string;
+  noiDung: string;
+  thoiDiemGui: string; // ISO
+  daDoc: boolean;
+  maTaiKhoan: string;
+  /** Đường dẫn mở nhanh (chỉ dùng ở giao diện). */
+  lienKet?: string | undefined;
+}
+
+export interface LichSuXuatBaoCao {
+  maLichSu: string;
+  loaiBaoCao: string;
+  phamViDuLieu: string;
+  dinhDangTep: "Excel" | "PDF" | "Word";
+  tenTep: string;
+  thoiDiemXuat: string;
+  maTaiKhoan: string;
+}
+
+// ---------------------------------------------------------------- Thời gian học
+export type TrangThaiThoiGian = "Chưa bắt đầu" | "Đang diễn ra" | "Đã kết thúc";
+
+export interface NamHoc {
+  maNamHoc: string;
+  tenNamHoc: string; // yyyy-yyyy
+  ngayBatDau: string; // yyyy-mm-dd
+  ngayKetThuc: string;
+  trangThai: TrangThaiThoiGian;
+}
+
+export interface HocKy {
+  maHocKy: string;
+  tenHocKy: string;
+  ngayBatDau: string;
+  ngayKetThuc: string;
+  trangThai: TrangThaiThoiGian;
+  maNamHoc: string;
+}
+
+export interface TuanHoc {
+  maTuanHoc: string;
+  soTuan: number;
+  ngayBatDau: string;
+  ngayKetThuc: string;
+  maHocKy: string;
+}
+
+export interface NgayNghi {
+  maNgayNghi: string;
+  ngayNghi: string;
+  lyDo: string;
+  maNamHoc: string;
+}
+
+// ---------------------------------------------------------------- Danh mục
+export interface Khoi {
+  maKhoi: string;
+  tenKhoi: string;
+}
+
+export interface Lop {
+  maLop: string;
+  tenLop: string;
+  maKhoi: string;
+  maNamHoc: string;
+  /** Giáo viên chủ nhiệm. */
+  maGiaoVien: string;
+}
+
+export interface MonHoc {
+  maMonHoc: string;
+  tenMonHoc: string;
+}
+
+// ---------------------------------------------------------------- PPCT / TKB
+export interface PPCT {
+  maPPCT: string;
+  tepPPCT: string;
+  maHocKy: string;
+  maKhoi: string;
+  maMonHoc: string;
+}
+
+export interface ChiTietPPCT {
+  maChiTietPPCT: string;
+  soThuTuTiet: number;
+  noiDungBaiDay: string;
+  maPPCT: string;
+}
+
+export interface TKB {
+  maTKB: string;
+  tepTKB: string;
+  ngayApDung: string;
+  maHocKy: string;
+}
+
+export interface ChiTietTKB {
+  maChiTietTKB: string;
+  thu: number; // 2–6
+  tiet: number; // 1–5
+  maTKB: string;
+  maLop: string;
+  maMonHoc: string;
+  maGiaoVien: string;
+}
+
+// ---------------------------------------------------------------- Tiết dạy & Sổ đầu bài
+export type TrangThaiTietDay = "Chưa ghi" | "Đã ghi" | "GVBM đã xác nhận" | "Chờ chỉnh sửa";
+export type XepLoai = "Tốt" | "Khá" | "Trung bình" | "Yếu";
+export const XEP_LOAI: XepLoai[] = ["Tốt", "Khá", "Trung bình", "Yếu"];
+
+export interface TietDay {
+  maTietDay: string;
+  ngayDay: string;
+  soVangCoPhep: number | null;
+  soVangKhongPhep: number | null;
+  nhanXet: string | null;
+  diemTietDay: number | null;
+  xepLoai: XepLoai | null;
+  trangThai: TrangThaiTietDay;
+  thoiDiemXacNhan: string | null;
+  coDeNghiChinhSua: boolean;
+  lyDoDeNghiSua: string | null;
+  thoiDiemDeNghiSua: string | null;
+  lyDoChinhSua: string | null;
+  maChiTietTKB: string;
+  maChiTietPPCT: string;
+  /** Giáo viên thực hiện tiết dạy (có thể khác TKB khi dạy thay). */
+  maGiaoVien: string;
+  maSoDauBaiTuan: string;
+}
+
+export type TrangThaiSoTuan = "Chưa xác nhận" | "GVCN đã xác nhận";
+
+export interface SoDauBaiTuan {
+  maSoDauBaiTuan: string;
+  trangThai: TrangThaiSoTuan;
+  thoiDiemXacNhanGVCN: string | null;
+  maSoDauBai: string;
+  maTuanHoc: string;
+}
+
+export type TrangThaiSo =
+  "Đang thực hiện" | "Yêu cầu chỉnh sửa" | "BGH đã xác nhận" | "Đã khóa" | "Đã mở khóa";
+
+export interface SoDauBai {
+  maSoDauBai: string;
+  trangThai: TrangThaiSo;
+  lyDo: string | null;
+  thoiDiemXacNhanBGH: string | null;
+  maLop: string;
+  /** Tài khoản BGH đã xác nhận sổ; trống khi chưa xác nhận. */
+  maTaiKhoan: string | null;
+}
+
+/** Kết quả trả về của các thao tác nghiệp vụ. */
+export interface KetQua {
+  ok: boolean;
+  message: string;
 }

@@ -1,421 +1,436 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Eye, FileSpreadsheet, Plus, ClipboardList } from "lucide-react";
+import { CalendarRange, FileUp } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
-import { FilterField, ScrollTable, SearchBar, TableCard, TableToolbar } from "@/components/common/DataTable";
-import { EmptyState, NoPermissionState } from "@/components/common/States";
+import { ChiXem, Section } from "@/components/common/Card";
+import { DateField } from "@/components/common/FormDialog";
+import { ChonTep, KetQuaKiemTra } from "@/components/common/ImportCSV";
+import { EmptyState } from "@/components/common/States";
 import { Pill } from "@/components/common/StatusBadge";
-import { FileUpload } from "@/components/common/FileUpload";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ChuaCoHocKy } from "@/components/common/States";
+import type { HocKy } from "@/lib/types";
 import { useApp } from "@/lib/app-state";
-import { HOC_KY, NAM_HOC } from "@/lib/mock-data";
-
-type TkbDataset = {
-  id: string;
-  code: string;
-  year: string;
-  semester: string;
-  file: string;
-  importedAt: string;
-  effectiveFrom: string;
-  effectiveTo: string;
-  status: "Đã nhập" | "Có lỗi cần xử lý";
-  totalRows: number;
-  validRows: number;
-  errorRows: number;
-  warningRows: number;
-  issues: string[];
-};
-
-type TkbDetail = {
-  weekday: string;
-  period: number;
-  className: string;
-  subject: string;
-  teacher: string;
-};
-
-const INITIAL_DATASETS: TkbDataset[] = [
-  {
-    id: "TKB001",
-    code: "TKB0000001",
-    year: "2025 - 2026",
-    semester: "Học kỳ I",
-    file: "TKB_HKI_2025_2026.xlsx",
-    importedAt: "18/08/2025 08:40",
-    effectiveFrom: "05/09/2025",
-    effectiveTo: "15/01/2026",
-    status: "Đã nhập",
-    totalRows: 960,
-    validRows: 960,
-    errorRows: 0,
-    warningRows: 0,
-    issues: [],
-  },
-  {
-    id: "TKB002",
-    code: "TKB0000002",
-    year: "2025 - 2026",
-    semester: "Học kỳ II",
-    file: "TKB_HKII_2025_2026.xlsx",
-    importedAt: "16/01/2026 09:10",
-    effectiveFrom: "19/01/2026",
-    effectiveTo: "31/05/2026",
-    status: "Đã nhập",
-    totalRows: 960,
-    validRows: 958,
-    errorRows: 1,
-    warningRows: 1,
-    issues: ["1 dòng trùng (lớp - thứ - tiết)", "1 dòng thiếu giáo viên"],
-  },
-  {
-    id: "TKB003",
-    code: "TKB0000003",
-    year: "2026 - 2027",
-    semester: "Học kỳ I",
-    file: "TKB_HKI_2026_2027.xlsx",
-    importedAt: "18/08/2026 09:20",
-    effectiveFrom: "05/09/2026",
-    effectiveTo: "15/01/2027",
-    status: "Đã nhập",
-    totalRows: 960,
-    validRows: 952,
-    errorRows: 3,
-    warningRows: 8,
-    issues: [
-      "3 dòng không khớp giáo viên trong danh mục",
-      "2 dòng không khớp lớp",
-      "2 dòng không khớp môn học",
-      "1 dòng trùng (lớp - thứ - tiết)",
-    ],
-  },
-];
-
-const DETAIL_ROWS: Record<string, TkbDetail[]> = {
-  TKB001: [
-    { weekday: "Thứ Hai", period: 1, className: "6A1", subject: "Ngữ văn", teacher: "Trần Thị Bích Ngọc" },
-    { weekday: "Thứ Hai", period: 2, className: "6A2", subject: "Toán", teacher: "Nguyễn Văn An" },
-    { weekday: "Thứ Ba", period: 1, className: "7A1", subject: "Tiếng Anh", teacher: "Lê Thị Minh Thu" },
-    { weekday: "Thứ Tư", period: 3, className: "8A1", subject: "Sinh học", teacher: "Nguyễn Thị Lan Anh" },
-    { weekday: "Thứ Năm", period: 4, className: "9A1", subject: "GDCD", teacher: "Hoàng Thị Mai" },
-  ],
-  TKB002: [
-    { weekday: "Thứ Hai", period: 1, className: "6A1", subject: "Toán", teacher: "Nguyễn Văn An" },
-    { weekday: "Thứ Hai", period: 2, className: "6A2", subject: "Ngữ văn", teacher: "Trần Thị Bích Ngọc" },
-    { weekday: "Thứ Ba", period: 2, className: "7A2", subject: "Hóa học", teacher: "Đỗ Văn Hùng" },
-    { weekday: "Thứ Tư", period: 4, className: "8A2", subject: "Lịch sử và Địa lý", teacher: "Vũ Quang Huy" },
-    { weekday: "Thứ Sáu", period: 5, className: "9A2", subject: "Tin học", teacher: "Bùi Đức Thắng" },
-  ],
-  TKB003: [
-    { weekday: "Thứ Hai", period: 1, className: "6A1", subject: "Ngữ văn", teacher: "Trần Thị Bích Ngọc" },
-    { weekday: "Thứ Hai", period: 2, className: "6A2", subject: "Vật lý", teacher: "Phạm Thu Hằng" },
-    { weekday: "Thứ Tư", period: 3, className: "7A1", subject: "Sinh học", teacher: "Nguyễn Thị Lan Anh" },
-    { weekday: "Thứ Năm", period: 4, className: "7A2", subject: "GDCD", teacher: "Hoàng Thị Mai" },
-    { weekday: "Thứ Sáu", period: 5, className: "9A1", subject: "Toán", teacher: "Nguyễn Văn An" },
-  ],
-};
-
-const YEAR_OPTIONS = Array.from({ length: 9 }, (_, index) => {
-  const start = new Date().getFullYear() - 5 + index;
-  return `${start} - ${start + 1}`;
-});
-const SEMESTER_OPTIONS = ["Học kỳ I", "Học kỳ II"];
+import { downloadText, norm, toCSV } from "@/lib/csv";
+import { fmtDate, GIO_TIET, THU_LABEL, todayISO } from "@/lib/date";
+import type { ChiTietTKB } from "@/lib/types";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/day-hoc/tkb")({
-  head: () => ({
-    meta: [
-      { title: "TKB — Sổ đầu bài THCS Khương Mai" },
-      { name: "description", content: "Danh sách và nhập thời khóa biểu theo năm học và học kỳ." },
-    ],
-  }),
-  component: TkbPage,
+  head: () => ({ meta: [{ title: "Thời khóa biểu — THCS Khương Mai" }] }),
+  component: TKBPage,
 });
 
-function TkbPage() {
-  const { can } = useApp();
-  const [datasets, setDatasets] = useState<TkbDataset[]>(INITIAL_DATASETS);
-  const [yearFilter, setYearFilter] = useState("all");
-  const [semesterFilter, setSemesterFilter] = useState("all");
-  const [query, setQuery] = useState("");
-  const [importOpen, setImportOpen] = useState(false);
-  const [selected, setSelected] = useState<TkbDataset | null>(null);
-  const [importYear, setImportYear] = useState(NAM_HOC);
-  const [importSemester, setImportSemester] = useState(HOC_KY);
-  const [uploadedFile, setUploadedFile] = useState<string | null>(null);
+type Dong = Omit<ChiTietTKB, "maChiTietTKB" | "maTKB">;
+const THU = [2, 3, 4, 5, 6];
+const TIET = [1, 2, 3, 4, 5];
+const MAU_MON: Record<string, string> = {
+  TOAN: "bg-blue-50 border-blue-200 dark:bg-blue-950/40 dark:border-blue-900",
+  VAN: "bg-rose-50 border-rose-200 dark:bg-rose-950/40 dark:border-rose-900",
+  ANH: "bg-violet-50 border-violet-200 dark:bg-violet-950/40 dark:border-violet-900",
+  KHTN: "bg-emerald-50 border-emerald-200 dark:bg-emerald-950/40 dark:border-emerald-900",
+  LSDL: "bg-amber-50 border-amber-200 dark:bg-amber-950/40 dark:border-amber-900",
+};
 
-  const filtered = useMemo(
+function TKBPage() {
+  const { hocKy } = useApp();
+  return hocKy ? <TKBPageInner hocKy={hocKy} /> : <ChuaCoHocKy />;
+}
+
+function TKBPageInner({ hocKy }: { hocKy: HocKy }) {
+  const { db, ix, can, namHoc, nhapTKB, me } = useApp();
+  const quanLy = can("tkb.nhap");
+  const versions = useMemo(
     () =>
-      datasets.filter((row) => {
-        if (yearFilter !== "all" && row.year !== yearFilter) return false;
-        if (semesterFilter !== "all" && row.semester !== semesterFilter) return false;
-        return `${row.code} ${row.year} ${row.semester} ${row.file}`.toLowerCase().includes(query.toLowerCase());
-      }),
-    [datasets, yearFilter, semesterFilter, query],
+      db.tkb
+        .filter((t) => t.maHocKy === hocKy.maHocKy)
+        .sort((a, b) => b.ngayApDung.localeCompare(a.ngayApDung)),
+    [db.tkb, hocKy],
   );
+  const dangApDung =
+    versions.find((v) => v.ngayApDung <= todayISO()) ?? versions[versions.length - 1];
+  const [maTKB, setMaTKB] = useState<string | undefined>(dangApDung?.maTKB);
+  const tkb = versions.find((v) => v.maTKB === maTKB) ?? dangApDung;
+  const lops = db.lop
+    .filter((l) => l.maNamHoc === namHoc.maNamHoc)
+    .sort((a, b) => a.tenLop.localeCompare(b.tenLop));
+  const [cheDo, setCheDo] = useState<"lop" | "gv">("lop");
+  const [maLop, setMaLop] = useState(lops[0]?.maLop ?? "");
+  const [maGV, setMaGV] = useState(me?.gv.maGiaoVien ?? "");
+  const [nhap, setNhap] = useState(false);
 
-  if (!can("tkb.upload")) {
-    return (
-      <div>
-        <PageHeader title="TKB" crumbs={[{ label: "Quản lý danh mục và dữ liệu dạy học" }, { label: "TKB" }]} />
-        <NoPermissionState message="Chỉ BGH được phép nhập TKB." />
-      </div>
+  const rows = useMemo(
+    () => db.chiTietTKB.filter((c) => c.maTKB === tkb?.maTKB),
+    [db.chiTietTKB, tkb],
+  );
+  const gvs = useMemo(
+    () =>
+      [...new Set(rows.map((r) => r.maGiaoVien))]
+        .map((g) => ix.gv.get(g)!)
+        .sort((a, b) => a.tenGiaoVien.localeCompare(b.tenGiaoVien)),
+    [rows, ix],
+  );
+  const o = (thu: number, tiet: number) =>
+    rows.filter(
+      (r) =>
+        r.thu === thu &&
+        r.tiet === tiet &&
+        (cheDo === "lop" ? r.maLop === maLop : r.maGiaoVien === maGV),
     );
-  }
-
-  const openImport = () => {
-    setImportYear(NAM_HOC);
-    setImportSemester(HOC_KY);
-    setUploadedFile(null);
-    setImportOpen(true);
-  };
-
-  const saveImport = () => {
-    if (!uploadedFile) {
-      toast.error("Thông tin không hợp lệ");
-      return;
-    }
-    if (!/\.(xlsx|xls)$/i.test(uploadedFile)) {
-      toast.error("Thông tin không hợp lệ");
-      return;
-    }
-
-    const duplicate = datasets.some((d) => d.year === importYear && d.semester === importSemester);
-    if (duplicate) {
-      toast.error("Thông tin không hợp lệ");
-      return;
-    }
-
-    const sequence = datasets.length + 1;
-    const code = `TKB${String(sequence).padStart(7, "0")}`;
-    const startYear = Number(importYear.slice(0, 4));
-    const created: TkbDataset = {
-      id: code,
-      code,
-      year: importYear,
-      semester: importSemester,
-      file: uploadedFile,
-      importedAt: new Date().toLocaleString("vi-VN", { hour12: false }),
-      effectiveFrom: importSemester === "Học kỳ I" ? `05/09/${startYear}` : `19/01/${startYear + 1}`,
-      effectiveTo: importSemester === "Học kỳ I" ? `15/01/${startYear + 1}` : `31/05/${startYear + 1}`,
-      status: "Đã nhập",
-      totalRows: 960,
-      validRows: 960,
-      errorRows: 0,
-      warningRows: 0,
-      issues: [],
-    };
-
-    setDatasets((prev) => [created, ...prev]);
-    setImportOpen(false);
-    setSelected(created);
-    toast.success("Đã kiểm tra và lưu TKB thành công.");
-  };
 
   return (
-    <div className="space-y-5">
+    <div>
       <PageHeader
-        title="TKB - Thời khóa biểu"
-        description="Danh sách TKB đã nhập theo năm học và học kỳ."
-        crumbs={[{ label: "Quản lý danh mục và dữ liệu dạy học" }, { label: "TKB" }]}
+        title="Thời khóa biểu"
+        crumbs={[{ label: "Thiết lập dạy học" }, { label: "Thời khóa biểu" }]}
         actions={
-          <Button onClick={openImport}>
-            <Plus className="size-4" />
-            Nhập TKB
-          </Button>
+          quanLy && (
+            <Button onClick={() => setNhap(true)}>
+              <FileUp className="size-4" />
+              Nhập TKB
+            </Button>
+          )
         }
       />
+      {!quanLy && <ChiXem>Bạn chỉ được xem. Ban Giám hiệu nhập thời khóa biểu.</ChiXem>}
 
-      <TableCard>
-        <div className="border-b border-border p-4">
-          <h2 className="text-base font-semibold">Danh sách TKB đã nhập</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Mỗi dòng tương ứng với một tệp TKB đã được nhập cho một năm học và một học kỳ.
-          </p>
+      {versions.length === 0 ? (
+        <div className="rounded-xl border border-border bg-card shadow-card">
+          <EmptyState
+            title="Học kỳ chưa có thời khóa biểu"
+            description={`${hocKy.tenHocKy} năm học ${namHoc.tenNamHoc} chưa nhập TKB.`}
+          />
         </div>
+      ) : (
+        <div className="grid gap-4 xl:grid-cols-[260px_1fr]">
+          <Section
+            title="Phiên bản TKB"
+            description={`${versions.length} bản trong ${hocKy.tenHocKy}`}
+          >
+            <ul className="divide-y divide-border">
+              {versions.map((v) => (
+                <li key={v.maTKB}>
+                  <button
+                    type="button"
+                    onClick={() => setMaTKB(v.maTKB)}
+                    className={cn(
+                      "flex w-full items-start gap-3 px-4 py-3 text-left hover:bg-muted/40",
+                      tkb?.maTKB === v.maTKB && "bg-primary/5",
+                    )}
+                  >
+                    <CalendarRange
+                      className={cn(
+                        "mt-0.5 size-4 shrink-0",
+                        tkb?.maTKB === v.maTKB ? "text-primary" : "text-muted-foreground",
+                      )}
+                    />
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium">Áp dụng từ {fmtDate(v.ngayApDung)}</p>
+                      <p className="truncate text-xs text-muted-foreground">{v.tepTKB}</p>
+                      {v.maTKB === dangApDung?.maTKB && (
+                        <Pill tone="success" className="mt-1">
+                          Đang áp dụng
+                        </Pill>
+                      )}
+                    </div>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </Section>
 
-        <TableToolbar>
-          <SearchBar value={query} onChange={setQuery} placeholder="Tìm theo mã TKB, năm học, học kỳ, tên tệp..." />
-          <FilterField label="Năm học">
-            <Select value={yearFilter} onValueChange={setYearFilter}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tất cả năm học</SelectItem>
-                {YEAR_OPTIONS.map((year) => <SelectItem key={year} value={year}>{year}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </FilterField>
-          <FilterField label="Học kỳ">
-            <Select value={semesterFilter} onValueChange={setSemesterFilter}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tất cả học kỳ</SelectItem>
-                {SEMESTER_OPTIONS.map((semester) => <SelectItem key={semester} value={semester}>{semester}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </FilterField>
-        </TableToolbar>
-
-        {filtered.length === 0 ? (
-          <EmptyState title="Chưa có TKB phù hợp" description="Hãy điều chỉnh bộ lọc hoặc nhập một TKB mới." />
-        ) : (
-          <ScrollTable>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Mã TKB</TableHead>
-                  <TableHead>Năm học</TableHead>
-                  <TableHead>Học kỳ</TableHead>
-                  <TableHead>Tệp nguồn</TableHead>
-                  <TableHead>Ngày nhập</TableHead>
-                  <TableHead>Trạng thái</TableHead>
-                  <TableHead className="text-right">Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((row) => (
-                  <TableRow key={row.id}>
-                    <TableCell className="font-mono text-xs">{row.code}</TableCell>
-                    <TableCell>{row.year}</TableCell>
-                    <TableCell>{row.semester}</TableCell>
-                    <TableCell className="max-w-[280px]">
-                      <div className="flex items-center gap-2">
-                        <FileSpreadsheet className="size-4 shrink-0 text-success" />
-                        <span className="truncate">{row.file}</span>
-                      </div>
-                    </TableCell>
-                    <TableCell className="whitespace-nowrap">{row.importedAt}</TableCell>
-                    <TableCell><Pill tone={row.status === "Đã nhập" ? "success" : "danger"}>{row.status}</Pill></TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="outline" size="sm" onClick={() => setSelected(row)}>
-                        <Eye className="size-4" />Xem
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </ScrollTable>
-        )}
-      </TableCard>
-
-      <Dialog open={importOpen} onOpenChange={setImportOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Nhập TKB</DialogTitle>
-          </DialogHeader>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label>Năm học</Label>
-              <Select value={importYear} onValueChange={setImportYear}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {YEAR_OPTIONS.map((year) => <SelectItem key={year} value={year}>{year}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Học kỳ</Label>
-              <Select value={importSemester} onValueChange={setImportSemester}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {SEMESTER_OPTIONS.map((semester) => <SelectItem key={semester} value={semester}>{semester}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            <Label>Tệp TKB</Label>
-            <FileUpload
-              accept=".xlsx,.xls"
-              hint="Chỉ hỗ trợ tệp Excel (.xlsx, .xls), dung lượng tối đa 10MB"
-              suggestedName={`TKB_${importSemester.replace("Học kỳ ", "HK")}_${importYear.replace(/\s/g, "")}.xlsx`}
-              onUploaded={setUploadedFile}
-            />
-          </div>
-
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setImportOpen(false)}>Hủy</Button>
-            <Button disabled={!uploadedFile} onClick={saveImport}>
-              <ClipboardList className="size-4" />
-              Lưu TKB
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={!!selected} onOpenChange={(v) => !v && setSelected(null)}>
-        <DialogContent className="sm:max-w-6xl">
-          <DialogHeader>
-            <DialogTitle>{selected?.year} · {selected?.semester}</DialogTitle>
-            <DialogDescription>Thông tin TKB đã nhập và kết quả kiểm tra dữ liệu.</DialogDescription>
-          </DialogHeader>
-
-          <div className="grid gap-3 sm:grid-cols-3">
-            <div><p className="text-xs text-muted-foreground">Mã TKB</p><p className="font-medium">{selected?.code}</p></div>
-            <div><p className="text-xs text-muted-foreground">Tên tệp</p><p className="font-medium">{selected?.file}</p></div>
-            <div><p className="text-xs text-muted-foreground">Ngày nhập</p><p className="font-medium">{selected?.importedAt}</p></div>
-            <div><p className="text-xs text-muted-foreground">Ngày áp dụng</p><p className="font-medium">{selected?.effectiveFrom}</p></div>
-            <div><p className="text-xs text-muted-foreground">Ngày kết thúc</p><p className="font-medium">{selected?.effectiveTo}</p></div>
-            <div><p className="text-xs text-muted-foreground">Trạng thái</p><Pill tone={selected?.status === "Đã nhập" ? "success" : "danger"}>{selected?.status}</Pill></div>
-          </div>
-
-          <div className="rounded-xl border border-border bg-card p-4">
-            <h3 className="mb-3 flex items-center gap-2 text-sm font-semibold"><ClipboardList className="size-4 text-primary" />Kết quả kiểm tra dữ liệu</h3>
-            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <div><p className="text-xs text-muted-foreground">Tổng số dòng</p><p className="text-xl font-semibold">{selected?.totalRows?.toLocaleString("vi-VN")}</p></div>
-              <div><p className="text-xs text-muted-foreground">Dòng hợp lệ</p><p className="text-xl font-semibold text-success">{selected?.validRows?.toLocaleString("vi-VN")}</p></div>
-              <div><p className="text-xs text-muted-foreground">Dòng lỗi</p><p className="text-xl font-semibold text-destructive">{selected?.errorRows}</p></div>
-              <div><p className="text-xs text-muted-foreground">Cảnh báo</p><p className="text-xl font-semibold">{selected?.warningRows}</p></div>
-            </div>
-            {selected?.issues.length ? (
-              <div className="mt-3 space-y-1 rounded-lg border border-warning/40 bg-warning/10 p-3 text-sm">
-                {selected.issues.map((issue) => <p key={issue}>{issue}</p>)}
-              </div>
-            ) : (
-              <p className="mt-3 text-sm text-muted-foreground">Không có lỗi hoặc cảnh báo.</p>
-            )}
-          </div>
-
-          <div>
-            <h3 className="mb-3 text-sm font-semibold">Xem trước chi tiết TKB</h3>
-            <ScrollTable>
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Thứ</TableHead>
-                    <TableHead>Tiết</TableHead>
-                    <TableHead>Lớp</TableHead>
-                    <TableHead>Môn học</TableHead>
-                    <TableHead>Giáo viên</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(selected ? DETAIL_ROWS[selected.id] ?? [] : []).map((row, index) => (
-                    <TableRow key={index}>
-                      <TableCell>{row.weekday}</TableCell>
-                      <TableCell>Tiết {row.period}</TableCell>
-                      <TableCell className="font-medium">{row.className}</TableCell>
-                      <TableCell>{row.subject}</TableCell>
-                      <TableCell>{row.teacher}</TableCell>
-                    </TableRow>
+          <Section
+            title={
+              cheDo === "lop"
+                ? `Lớp ${ix.lop.get(maLop)?.tenLop ?? ""}`
+                : (ix.gv.get(maGV)?.tenGiaoVien ?? "Chọn giáo viên")
+            }
+            description={tkb ? `TKB áp dụng từ ${fmtDate(tkb.ngayApDung)}` : ""}
+            actions={
+              <>
+                <Tabs value={cheDo} onValueChange={(v) => setCheDo(v as "lop" | "gv")}>
+                  <TabsList className="h-8">
+                    <TabsTrigger value="lop" className="text-xs">
+                      Theo lớp
+                    </TabsTrigger>
+                    <TabsTrigger value="gv" className="text-xs">
+                      Theo giáo viên
+                    </TabsTrigger>
+                  </TabsList>
+                </Tabs>
+                {cheDo === "lop" ? (
+                  <Select value={maLop} onValueChange={setMaLop}>
+                    <SelectTrigger className="h-8 w-28">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {lops.map((l) => (
+                        <SelectItem key={l.maLop} value={l.maLop}>
+                          {l.tenLop}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <Select value={maGV} onValueChange={setMaGV}>
+                    <SelectTrigger className="h-8 w-56">
+                      <SelectValue placeholder="Chọn giáo viên" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {gvs.map((g) => (
+                        <SelectItem key={g.maGiaoVien} value={g.maGiaoVien}>
+                          {g.tenGiaoVien}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
+              </>
+            }
+          >
+            <div className="overflow-x-auto p-3">
+              <table className="w-full min-w-[720px] border-separate border-spacing-1.5 text-sm">
+                <thead>
+                  <tr>
+                    <th className="w-24" />
+                    {THU.map((t) => (
+                      <th
+                        key={t}
+                        className="rounded-md bg-navy py-2 text-xs font-semibold text-navy-foreground"
+                      >
+                        {THU_LABEL[t]}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {TIET.map((ti) => (
+                    <tr key={ti}>
+                      <td className="rounded-md bg-muted/60 px-2 py-2 text-center">
+                        <p className="text-xs font-semibold">Tiết {ti}</p>
+                        <p className="text-[10px] text-muted-foreground">{GIO_TIET[ti]?.bd}</p>
+                      </td>
+                      {THU.map((th) => {
+                        const cs = o(th, ti);
+                        const c = cs[0];
+                        return (
+                          <td key={th} className="h-16 align-top">
+                            {c ? (
+                              <div
+                                className={cn(
+                                  "h-full rounded-md border px-2 py-1.5",
+                                  MAU_MON[c.maMonHoc] ?? "border-border bg-card",
+                                  cs.length > 1 && "border-destructive bg-destructive/10",
+                                )}
+                              >
+                                <p className="text-xs font-semibold leading-tight">
+                                  {ix.mon.get(c.maMonHoc)?.tenMonHoc}
+                                </p>
+                                <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                                  {cheDo === "lop"
+                                    ? ix.gv.get(c.maGiaoVien)?.tenGiaoVien
+                                    : `Lớp ${cs.map((x) => ix.lop.get(x.maLop)?.tenLop).join(", ")}`}
+                                </p>
+                              </div>
+                            ) : (
+                              <div className="h-full rounded-md border border-dashed border-border/70" />
+                            )}
+                          </td>
+                        );
+                      })}
+                    </tr>
                   ))}
-                </TableBody>
-              </Table>
-            </ScrollTable>
-          </div>
+                </tbody>
+              </table>
+              {cheDo === "gv" && (
+                <p className="px-1.5 pt-1 text-xs text-muted-foreground">
+                  {rows.filter((r) => r.maGiaoVien === maGV).length} tiết/tuần
+                </p>
+              )}
+            </div>
+          </Section>
+        </div>
+      )}
 
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setSelected(null)}>Đóng</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      {nhap && (
+        <NhapTKBDialog
+          hocKy={hocKy}
+          onClose={() => setNhap(false)}
+          onSave={(f) => {
+            const r = nhapTKB({ ...f, maHocKy: hocKy.maHocKy });
+            (r.ok ? toast.success : toast.error)(r.message);
+            if (r.ok) {
+              setNhap(false);
+              setMaTKB(undefined);
+            }
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+function NhapTKBDialog({
+  hocKy,
+  onClose,
+  onSave,
+}: {
+  hocKy: HocKy;
+  onClose: () => void;
+  onSave: (f: { ngayApDung: string; tepTKB: string; dong: Dong[] }) => void;
+}) {
+  const { db, ix, namHoc } = useApp();
+  const daCo = db.tkb.filter((t) => t.maHocKy === hocKy.maHocKy);
+  const [ngayApDung, setNgay] = useState(() => {
+    const t = todayISO();
+    return t >= hocKy.ngayBatDau && t <= hocKy.ngayKetThuc ? t : hocKy.ngayBatDau;
+  });
+  const [tep, setTep] = useState<{ ten: string; dong: Dong[]; loi: string[] } | null>(null);
+  const lops = db.lop.filter((l) => l.maNamHoc === namHoc.maNamHoc);
+
+  const kiemTra = (ten: string, rows: string[][]) => {
+    const loi: string[] = [];
+    const dong: Dong[] = [];
+    const body = rows[0] && isNaN(Number(rows[0][0])) ? rows.slice(1) : rows;
+    const oLop = new Set<string>();
+    const oGV = new Map<string, string>();
+    const timLop = (s: string) => lops.find((l) => norm(l.tenLop) === norm(s) || l.maLop === s);
+    const timMon = (s: string) =>
+      db.monHoc.find((m) => norm(m.tenMonHoc) === norm(s) || m.maMonHoc === s);
+    const timGV = (s: string) =>
+      db.giaoVien.find((g) => norm(g.tenGiaoVien) === norm(s) || g.maGiaoVien === s);
+    body.forEach((r, i) => {
+      const n = i + 2;
+      const thu = Number(r[0]);
+      const tiet = Number(r[1]);
+      const lop = timLop(r[2] ?? "");
+      const mon = timMon(r[3] ?? "");
+      const gv = timGV(r[4] ?? "");
+      if (!(thu >= 2 && thu <= 6)) loi.push(`Dòng ${n}: thứ phải từ 2 đến 6`);
+      if (!(tiet >= 1 && tiet <= 5)) loi.push(`Dòng ${n}: tiết phải từ 1 đến 5`);
+      if (!lop)
+        loi.push(`Dòng ${n}: không tìm thấy lớp "${r[2] ?? ""}" trong năm học ${namHoc.tenNamHoc}`);
+      if (!mon) loi.push(`Dòng ${n}: không tìm thấy môn "${r[3] ?? ""}"`);
+      if (!gv) loi.push(`Dòng ${n}: không tìm thấy giáo viên "${r[4] ?? ""}"`);
+      if (!lop || !mon || !gv) return;
+      const kL = `${thu}|${tiet}|${lop.maLop}`;
+      const kG = `${thu}|${tiet}|${gv.maGiaoVien}`;
+      if (oLop.has(kL))
+        loi.push(`Dòng ${n}: lớp ${lop.tenLop} trùng tiết ${tiet} ${THU_LABEL[thu]}`);
+      if (oGV.has(kG))
+        loi.push(
+          `Dòng ${n}: ${gv.tenGiaoVien} trùng tiết ${tiet} ${THU_LABEL[thu]} (đã dạy lớp ${oGV.get(kG)})`,
+        );
+      oLop.add(kL);
+      oGV.set(kG, lop.tenLop);
+      dong.push({ thu, tiet, maLop: lop.maLop, maMonHoc: mon.maMonHoc, maGiaoVien: gv.maGiaoVien });
+    });
+    if (body.length === 0) loi.push("Tệp không có dòng dữ liệu.");
+    setTep({ ten, dong, loi });
+  };
+
+  // TKB gần nhất của năm học (cùng danh sách lớp) làm dữ liệu mẫu / tệp mẫu.
+  const nguon = [...db.tkb]
+    .filter((t) => db.hocKy.find((h) => h.maHocKy === t.maHocKy)?.maNamHoc === namHoc.maNamHoc)
+    .sort((a, b) => b.ngayApDung.localeCompare(a.ngayApDung))[0];
+  const dongNguon = db.chiTietTKB.filter((c) => c.maTKB === nguon?.maTKB);
+  const csvNguon = () =>
+    toCSV([
+      ["Thứ", "Tiết", "Lớp", "Môn học", "Giáo viên"],
+      ...dongNguon.map((c) => [
+        c.thu,
+        c.tiet,
+        ix.lop.get(c.maLop)?.tenLop,
+        ix.mon.get(c.maMonHoc)?.tenMonHoc,
+        ix.gv.get(c.maGiaoVien)?.tenGiaoVien,
+      ]),
+    ]);
+
+  return (
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <CalendarRange className="size-5 text-primary" />
+            Nhập thời khóa biểu
+          </DialogTitle>
+          <DialogDescription>
+            {hocKy.tenHocKy} ({fmtDate(hocKy.ngayBatDau)} – {fmtDate(hocKy.ngayKetThuc)}).{" "}
+            {daCo.length
+              ? `Đã có ${daCo.length} bản; bản mới áp dụng từ ngày chọn.`
+              : "Chưa có bản nào."}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <DateField label="Ngày áp dụng" value={ngayApDung} onChange={setNgay} />
+        </div>
+        <ChonTep
+          tenTep={tep?.ten ?? null}
+          onDoc={kiemTra}
+          moTaCot={
+            <>
+              Cột: <b>Thứ</b> (2–6), <b>Tiết</b> (1–5), <b>Lớp</b>, <b>Môn học</b>, <b>Giáo viên</b>
+            </>
+          }
+          onTaiMau={() =>
+            downloadText(
+              "TKB_mau.csv",
+              nguon
+                ? csvNguon()
+                : toCSV([
+                    ["Thứ", "Tiết", "Lớp", "Môn học", "Giáo viên"],
+                    [2, 1, "6A1", "Toán", "Nguyễn Văn An"],
+                  ]),
+              "text/csv",
+            )
+          }
+          onDungMau={
+            nguon
+              ? () =>
+                  setTep({
+                    ten: `TKB_${hocKy.maHocKy}_${ngayApDung}.csv`,
+                    dong: dongNguon.map(({ thu, tiet, maLop, maMonHoc, maGiaoVien }) => ({
+                      thu,
+                      tiet,
+                      maLop,
+                      maMonHoc,
+                      maGiaoVien,
+                    })),
+                    loi: [],
+                  })
+              : undefined
+          }
+        />
+        {tep && <KetQuaKiemTra hopLe={tep.dong.length} loi={tep.loi} />}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Hủy
+          </Button>
+          <Button
+            disabled={!tep || tep.loi.length > 0 || !ngayApDung}
+            onClick={() => tep && onSave({ ngayApDung, tepTKB: tep.ten, dong: tep.dong })}
+          >
+            Lưu TKB
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

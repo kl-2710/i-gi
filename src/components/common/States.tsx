@@ -63,10 +63,24 @@ export function NoPermissionState({ message }: { message?: string }) {
       <div className="rounded-full bg-warning/15 p-3">
         <ShieldAlert className="size-6 text-warning-foreground" />
       </div>
-      <p className="text-sm font-medium text-foreground">Bạn không có quyền truy cập chức năng này</p>
+      <p className="text-sm font-medium text-foreground">
+        Bạn không có quyền truy cập chức năng này
+      </p>
       <p className="max-w-md text-sm text-muted-foreground">
         {message ?? "Vui lòng chuyển sang vai trò phù hợp hoặc liên hệ quản trị hệ thống."}
       </p>
+    </div>
+  );
+}
+
+/** Năm học đang xem chưa có học kỳ. */
+export function ChuaCoHocKy() {
+  return (
+    <div className="rounded-xl border border-border bg-card shadow-card">
+      <EmptyState
+        title="Năm học chưa có học kỳ"
+        description="Quản trị viên cần thêm học kỳ ở trang Năm học – Học kỳ trước khi thiết lập dữ liệu này."
+      />
     </div>
   );
 }

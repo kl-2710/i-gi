@@ -28,7 +28,12 @@ export function Pagination({
         <span className="px-2 text-xs text-muted-foreground">
           Trang {page}/{pages}
         </span>
-        <Button variant="outline" size="sm" disabled={page >= pages} onClick={() => onChange(page + 1)}>
+        <Button
+          variant="outline"
+          size="sm"
+          disabled={page >= pages}
+          onClick={() => onChange(page + 1)}
+        >
           Sau
           <ChevronRight className="size-4" />
         </Button>
