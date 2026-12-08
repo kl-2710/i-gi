@@ -729,6 +729,23 @@ function moPhongTrangThai(db: Database, r: () => number, today: string) {
     }
   }
 
+  // Lớp 9A1: tuần vừa kết thúc đã đủ tiết GVBM xác nhận, chờ GVCN xác nhận sổ tuần (minh họa).
+  if (tuanHienTai) {
+    for (const t of db.tietDay) {
+      const st = soTuan.get(t.maSoDauBaiTuan)!;
+      const tu = tuan.get(st.maTuanHoc)!;
+      const lop = lopById.get(db.soDauBai.find((s) => s.maSoDauBai === st.maSoDauBai)!.maLop)!;
+      if (
+        lop.tenLop === "9A1" &&
+        lop.maNamHoc === "NH2627" &&
+        tu.maHocKy === tuanHienTai.maHocKy &&
+        tu.soTuan === tuanHienTai.soTuan - 1 &&
+        t.trangThai !== "GVBM đã xác nhận"
+      )
+        ghi(t, true);
+    }
+  }
+
   // Sổ tuần: tuần đã qua và mọi tiết đã xác nhận -> GVCN đã xác nhận (trừ tuần gần nhất của vài lớp).
   const tietTheoTuan = new Map<string, TietDay[]>();
   for (const t of db.tietDay) {
