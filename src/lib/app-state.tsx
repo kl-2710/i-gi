@@ -191,8 +191,10 @@ interface Ctx {
     maHocKy: string,
     ds: { soTuan: number; ngayBatDau: string; ngayKetThuc: string }[],
   ) => KetQua;
-  themNgayNghi: (f: { ngayNghi: string; lyDo: string; maNamHoc: string }) => KetQua;
-  xoaNgayNghi: (ma: string) => KetQua;
+  /** Thêm một hoặc nhiều ngày nghỉ (cùng lý do) trong một lần lưu. */
+  themNgayNghi: (f: { ngays: string[]; lyDo: string; maNamHoc: string }) => KetQua;
+  /** Xóa một hoặc một chuỗi ngày nghỉ. */
+  xoaNgayNghi: (ma: string[]) => KetQua;
   luuLop: (f: {
     maLop?: string | undefined;
     tenLop: string;
@@ -820,55 +822,75 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       const d = ref.current;
       const nh = d.namHoc.find((n) => n.maNamHoc === f.maNamHoc);
       if (!nh) return { ok: false, message: "Chưa chọn năm học." };
-      if (!f.ngayNghi) return { ok: false, message: "Chưa chọn ngày nghỉ." };
-      if (!f.lyDo.trim()) return { ok: false, message: "Chưa nhập lý do nghỉ." };
-      if (f.ngayNghi < nh.ngayBatDau || f.ngayNghi > nh.ngayKetThuc)
+      const ngays = [...new Set(f.ngays.filter(Boolean))].sort();
+      if (!ngays.length) return { ok: false, message: "Chưa chọn ngày nghỉ." };
+      const lyDo = f.lyDo.trim();
+      if (!lyDo) return { ok: false, message: "Chưa nhập lý do nghỉ." };
+      if (ngays.some((x) => x < nh.ngayBatDau || x > nh.ngayKetThuc))
         return { ok: false, message: "Ngày nghỉ phải nằm trong năm học." };
-      if (d.ngayNghi.some((n) => n.ngayNghi === f.ngayNghi))
-        return { ok: false, message: "Ngày nghỉ đã có trong danh sách." };
-      const ma = `NN${Date.now()}`;
+      const trung = ngays.filter((x) => d.ngayNghi.some((n) => n.ngayNghi === x));
+      if (trung.length)
+        return {
+          ok: false,
+          message: `Đã có trong danh sách: ${trung.map((x) => fmtDate(x)).join(", ")}.`,
+        };
+      const goc = Date.now();
+      const moi = ngays.map((x, i) => ({
+        maNgayNghi: `NN${goc}${i}`,
+        ngayNghi: x,
+        lyDo,
+        maNamHoc: f.maNamHoc,
+      }));
       const { db: next, dieuChinh } = capNhatSauThayDoi(
-        {
-          ...d,
-          ngayNghi: [
-            ...d.ngayNghi,
-            { maNgayNghi: ma, ngayNghi: f.ngayNghi, lyDo: f.lyDo.trim(), maNamHoc: f.maNamHoc },
-          ],
-        },
+        { ...d, ngayNghi: [...d.ngayNghi, ...moi] },
         f.maNamHoc,
       );
+      const khoang =
+        ngays.length === 1
+          ? fmtDate(ngays[0])
+          : `${fmtDate(ngays[0])} – ${fmtDate(ngays.at(-1))} (${ngays.length} ngày)`;
       commit(next, {
         hanhDong: "Thêm ngày nghỉ",
         doiTuong: "NGAY_NGHI",
-        maDoiTuong: ma,
-        noiDung: `${fmtDate(f.ngayNghi)} – ${f.lyDo.trim()}`,
+        maDoiTuong:
+          moi.length === 1 ? moi[0]!.maNgayNghi : `${moi[0]!.maNgayNghi}…${moi.at(-1)!.maNgayNghi}`,
+        noiDung: `${khoang} – ${lyDo}`,
       });
+      const dau = ngays.length === 1 ? "Đã thêm ngày nghỉ" : `Đã thêm ${ngays.length} ngày nghỉ`;
       return {
         ok: true,
-        message: dieuChinh
-          ? 'Đã thêm ngày nghỉ và điều chỉnh các tiết "Chưa ghi" bị ảnh hưởng.'
-          : "Đã thêm ngày nghỉ.",
+        message: dieuChinh ? `${dau} và điều chỉnh các tiết "Chưa ghi" bị ảnh hưởng.` : `${dau}.`,
       };
     },
     [commit],
   );
 
-  const xoaNgayNghi = useCallback(
-    (ma: string) => {
+  const xoaNgayNghi: Ctx["xoaNgayNghi"] = useCallback(
+    (mas) => {
       const d = ref.current;
-      const n = d.ngayNghi.find((x) => x.maNgayNghi === ma);
-      if (!n) return { ok: false, message: "Không tìm thấy ngày nghỉ." };
+      const ds = d.ngayNghi
+        .filter((x) => mas.includes(x.maNgayNghi))
+        .sort((x, y) => x.ngayNghi.localeCompare(y.ngayNghi));
+      if (!ds.length) return { ok: false, message: "Không tìm thấy ngày nghỉ." };
       const { db: next } = capNhatSauThayDoi(
-        { ...d, ngayNghi: d.ngayNghi.filter((x) => x.maNgayNghi !== ma) },
-        n.maNamHoc,
+        { ...d, ngayNghi: d.ngayNghi.filter((x) => !mas.includes(x.maNgayNghi)) },
+        ds[0]!.maNamHoc,
       );
+      const khoang =
+        ds.length === 1
+          ? fmtDate(ds[0]!.ngayNghi)
+          : `${fmtDate(ds[0]!.ngayNghi)} – ${fmtDate(ds.at(-1)!.ngayNghi)} (${ds.length} ngày)`;
       commit(next, {
         hanhDong: "Xóa ngày nghỉ",
         doiTuong: "NGAY_NGHI",
-        maDoiTuong: ma,
-        noiDung: `${fmtDate(n.ngayNghi)} – ${n.lyDo}`,
+        maDoiTuong:
+          ds.length === 1 ? ds[0]!.maNgayNghi : `${ds[0]!.maNgayNghi}…${ds.at(-1)!.maNgayNghi}`,
+        noiDung: `${khoang} – ${ds[0]!.lyDo}`,
       });
-      return { ok: true, message: "Đã xóa ngày nghỉ." };
+      return {
+        ok: true,
+        message: ds.length === 1 ? "Đã xóa ngày nghỉ." : `Đã xóa ${ds.length} ngày nghỉ.`,
+      };
     },
     [commit],
   );
