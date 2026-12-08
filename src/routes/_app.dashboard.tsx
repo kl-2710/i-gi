@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -9,8 +9,11 @@ import {
   CheckCircle2,
   Circle,
   ClipboardCheck,
+  Database,
+  DatabaseZap,
   History,
   KeyRound,
+  Loader2,
   MessageSquareWarning,
   PenLine,
   RotateCcw,
@@ -18,6 +21,7 @@ import {
   Users,
   UserX,
 } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { DashboardCard } from "@/components/common/DashboardCard";
@@ -68,10 +72,11 @@ function Dashboard() {
             {tuan ? ` · Tuần ${tuan.soTuan}` : ""}
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">
-            {chao}, {me.hoTen.split(" ").slice(-1)[0]}!
+            {chao}, {me.role === "QTV" ? "Quản trị viên" : me.hoTen.split(" ").slice(-1)[0]}!
           </h1>
           <p className="mt-1 text-sm text-navy-foreground/75">
-            {ROLE_FULL[me.role]} · Năm học {namHoc.tenNamHoc}
+            {ROLE_FULL[me.role]}
+            {namHoc.maNamHoc ? ` · Năm học ${namHoc.tenNamHoc}` : ""}
             {hocKy ? ` · ${hocKy.tenHocKy}` : ""}
           </p>
         </div>
@@ -91,6 +96,7 @@ function Dashboard() {
 
       {(me.role === "GVBM" || me.role === "GVCN") && <GiaoVienDashboard />}
       {(me.role === "BGH" || me.role === "TPT") && <QuanLyDashboard />}
+      {me.role === "QTV" && db.namHoc.length === 0 && <KhoiTaoDuLieu />}
       {me.role === "QTV" && <QuanTriDashboard />}
     </div>
   );
@@ -686,6 +692,51 @@ function MiniStat({
       <Icon className="size-4 text-muted-foreground" />
       <p className="mt-1 text-lg font-semibold leading-none tabular-nums">{value}</p>
       <p className="mt-1 text-[11px] text-muted-foreground">{label}</p>
+    </div>
+  );
+}
+
+// ------------------------------------------------------------------ Khởi tạo dữ liệu (CSDL mới)
+function KhoiTaoDuLieu() {
+  const { napDuLieuMau } = useApp();
+  const [dang, setDang] = useState(false);
+  return (
+    <div className="rounded-2xl border border-dashed border-primary/40 bg-primary/5 p-6">
+      <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <div className="flex items-start gap-3">
+          <Database className="mt-0.5 size-5 shrink-0 text-primary" />
+          <div>
+            <h2 className="font-semibold">Cơ sở dữ liệu chưa có năm học nào</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Bắt đầu bằng cách thêm năm học, học kỳ, tài khoản giáo viên; hoặc nạp bộ dữ liệu mẫu
+              (hai năm học, 12 lớp, 28 giáo viên, sổ đầu bài đang ghi) để trình diễn.
+            </p>
+          </div>
+        </div>
+        <div className="flex shrink-0 gap-2">
+          <Button asChild variant="outline">
+            <Link to="/day-hoc/nam-hoc">Thêm năm học</Link>
+          </Button>
+          <Button
+            disabled={dang}
+            onClick={() => {
+              setDang(true);
+              void napDuLieuMau().then((r) => {
+                setDang(false);
+                if (r.ok) toast.success(r.message);
+                else toast.error(r.message);
+              });
+            }}
+          >
+            {dang ? (
+              <Loader2 className="size-4 animate-spin" />
+            ) : (
+              <DatabaseZap className="size-4" />
+            )}
+            {dang ? "Đang nạp..." : "Nạp dữ liệu mẫu"}
+          </Button>
+        </div>
+      </div>
     </div>
   );
 }

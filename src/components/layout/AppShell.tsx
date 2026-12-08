@@ -464,11 +464,12 @@ export function AppShell({ children }: { children: ReactNode }) {
             </Button>
             <Button
               onClick={() => {
-                const r = doiMatKhau(pw.moi, pw.xacNhan, pw.cu);
-                if (r.ok) {
-                  toast.success(r.message);
-                  setPwOpen(false);
-                } else toast.error(r.message);
+                void doiMatKhau(pw.moi, pw.xacNhan, pw.cu).then((r) => {
+                  if (r.ok) {
+                    toast.success(r.message);
+                    setPwOpen(false);
+                  } else toast.error(r.message);
+                });
               }}
             >
               Lưu mật khẩu

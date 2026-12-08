@@ -108,6 +108,18 @@ export function hinhThanh(
       }),
   );
 
+  // Tiết "Chưa ghi" cũ ở cùng ngày – lớp – tiết được dùng lại mã để hạn chế thay đổi dữ liệu.
+  const maCu = new Map<string, string>();
+  for (const t of db.tietDay) {
+    if (!soTuanCuaHK.has(t.maSoDauBaiTuan) || t.trangThai !== "Chưa ghi") continue;
+    const c = ctTKBById.get(t.maChiTietTKB);
+    maCu.set(`${t.ngayDay}|${c?.maLop}|${c?.tiet}`, t.maTietDay);
+  }
+  for (const t of db.tietDay) {
+    const n = Number(t.maTietDay.slice(2));
+    if (t.maTietDay.startsWith("TD") && n > seq.n) seq.n = n;
+  }
+
   const soDauBai: SoDauBai[] = [...db.soDauBai];
   const soTuan: SoDauBaiTuan[] = [...db.soDauBaiTuan];
   const moi: TietDay[] = [];
@@ -145,7 +157,7 @@ export function hinhThanh(
           };
           soDauBai.push(so);
         }
-        const maST = `SDBT-${lop.maLop}-${tuan.maTuanHoc}`;
+        const maST = `ST-${lop.maLop}-${String(tuan.soTuan).padStart(2, "0")}`;
         if (!soTuan.some((s) => s.maSoDauBaiTuan === maST)) {
           soTuan.push({
             maSoDauBaiTuan: maST,
@@ -159,9 +171,10 @@ export function hinhThanh(
         const list = ctPPCT.get(`${lop.maKhoi}|${r.maMonHoc}`) ?? [];
         const ct = list[Math.min(n, list.length) - 1];
         if (!ct) continue;
-        seq.n++;
+        const maTD =
+          maCu.get(`${ngay}|${r.maLop}|${r.tiet}`) ?? `TD${String(++seq.n).padStart(6, "0")}`;
         moi.push({
-          maTietDay: `TD${String(seq.n).padStart(6, "0")}`,
+          maTietDay: maTD,
           ngayDay: ngay,
           soVangCoPhep: null,
           soVangKhongPhep: null,

@@ -67,11 +67,12 @@ function DoiMatKhauLanDau() {
           className="mt-6 space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
-            const r = doiMatKhau(pw.moi, pw.xacNhan);
-            if (r.ok) {
-              toast.success("Đổi mật khẩu thành công. Chào mừng bạn đến với hệ thống!");
-              navigate({ to: "/dashboard" });
-            } else setLoi(r.message);
+            void doiMatKhau(pw.moi, pw.xacNhan).then((r) => {
+              if (r.ok) {
+                toast.success("Đổi mật khẩu thành công. Chào mừng bạn đến với hệ thống!");
+                navigate({ to: "/dashboard" });
+              } else setLoi(r.message);
+            });
           }}
         >
           <PasswordFields

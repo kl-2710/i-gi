@@ -2,7 +2,15 @@
  * Cơ sở dữ liệu mô phỏng (22 bảng của mục 3.2.3) và dữ liệu mẫu.
  * Frontend chạy độc lập; sau này thay bằng API.
  */
-import { addDays, ketThucTiet, parseDate, toISODate, todayISO, trangThaiTheoNgay } from "./date";
+import {
+  addDays,
+  ketThucTiet,
+  parseDate,
+  thoiDiemVN,
+  toISODate,
+  todayISO,
+  trangThaiTheoNgay,
+} from "./date";
 import { hinhThanh } from "./hinh-thanh";
 import { PHAN_QUYEN_MAC_DINH } from "./permissions";
 import type {
@@ -87,7 +95,7 @@ const SO_TIET_TUAN: Record<string, number> = {
   HDTN: 1,
 };
 
-const KHOI: Khoi[] = [6, 7, 8, 9].map((k) => ({ maKhoi: `K${k}`, tenKhoi: `Khối ${k}` }));
+export const KHOI: Khoi[] = [6, 7, 8, 9].map((k) => ({ maKhoi: `K${k}`, tenKhoi: `Khối ${k}` }));
 
 const NOI_DUNG: Record<string, string[]> = {
   TOAN: [
@@ -384,7 +392,7 @@ export function taoDuLieuMau(): Database {
       while (usernames.has(un)) un = `${f?.[1] ?? `${parts[parts.length - 1]}.${parts[0]}`}${k++}`;
       usernames.add(un);
       const role: RoleCode = "GVBM"; // cập nhật thành GVCN khi phân công chủ nhiệm
-      gvTheoMon[mon]!.push(themTK(ten, un, role, `0912${String(100000 + sdt++).slice(1)}`));
+      gvTheoMon[mon]!.push(themTK(ten, un, role, `0912${String(1000000 + sdt++).slice(1)}`));
     }
   }
   // Một tài khoản mới tạo, chưa đổi mật khẩu lần đầu (minh họa HĐ18–HĐ24).
@@ -606,7 +614,7 @@ export function taoDuLieuMau(): Database {
             let k = 2;
             while (usernames.has(un)) un = `${parts[parts.length - 1]}.${parts[0]}${k++}`;
             usernames.add(un);
-            gv = themTK(ten, un, "GVBM", `0912${String(100000 + sdt++).slice(1)}`);
+            gv = themTK(ten, un, "GVBM", `0912${String(1000000 + sdt++).slice(1)}`);
             pool.push(gv);
           }
         }
@@ -695,8 +703,7 @@ function moPhongTrangThai(db: Database, r: () => number, today: string) {
     t.trangThai = xacNhan ? "GVBM đã xác nhận" : "Đã ghi";
     if (xacNhan) {
       const kt = ketThucTiet(t.ngayDay, ctTKB.get(t.maChiTietTKB)?.tiet ?? 5);
-      kt.setHours(kt.getHours() + 3);
-      t.thoiDiemXacNhan = kt.toISOString();
+      t.thoiDiemXacNhan = new Date(kt.getTime() + 3 * 3600_000).toISOString();
     }
   };
 
@@ -763,9 +770,7 @@ function moPhongTrangThai(db: Database, r: () => number, today: string) {
         tuanHienTai && tu.maHocKy === tuanHienTai.maHocKy && tu.soTuan === tuanHienTai.soTuan - 1;
       if (ganNhat && ["7A1", "8A2", "9A1"].includes(lop.tenLop)) continue;
       s.trangThai = "GVCN đã xác nhận";
-      const d = parseDate(addDays(tu.ngayBatDau, 5));
-      d.setHours(16, 30);
-      s.thoiDiemXacNhanGVCN = d.toISOString();
+      s.thoiDiemXacNhanGVCN = thoiDiemVN(addDays(tu.ngayBatDau, 5), "16:30").toISOString();
     }
   }
 
