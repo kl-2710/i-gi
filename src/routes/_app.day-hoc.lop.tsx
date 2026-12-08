@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Pencil, Plus } from "lucide-react";
+import { Plus } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ChiXem, Section } from "@/components/common/Card";
@@ -45,10 +45,11 @@ function LopPage() {
     <div>
       <PageHeader
         title="Khối – Lớp"
-        description="Mỗi năm học có danh sách lớp riêng; mỗi lớp có một giáo viên chủ nhiệm và mỗi giáo viên chủ nhiệm nhiều nhất một lớp trong năm học."
+        description="Danh sách lớp theo năm học và khối 6, 7, 8, 9. Mỗi lớp có một giáo viên chủ nhiệm; mỗi giáo viên chủ nhiệm nhiều nhất một lớp trong năm học."
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Khối – Lớp" }]}
         actions={
-          quanLy && (
+          quanLy &&
+          namHoc.trangThai !== "Đã kết thúc" && (
             <Button onClick={() => setForm({ tenLop: "", maKhoi: "K6", maGiaoVien: "" })}>
               <Plus className="size-4" />
               Thêm lớp
@@ -57,7 +58,9 @@ function LopPage() {
         }
       />
       {!quanLy && (
-        <ChiXem>Bạn chỉ được xem. Quản trị viên cập nhật danh sách lớp và phân công GVCN.</ChiXem>
+        <ChiXem>
+          Bạn chỉ được xem. Quản trị viên thêm lớp học và phân công giáo viên chủ nhiệm.
+        </ChiXem>
       )}
 
       <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
@@ -84,17 +87,6 @@ function LopPage() {
                         <p className="text-xs text-muted-foreground">Giáo viên chủ nhiệm</p>
                       </div>
                       {so && <SoBadge status={so.trangThai} className="hidden sm:inline-flex" />}
-                      {quanLy && (
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="size-8"
-                          title="Sửa"
-                          onClick={() => setForm({ ...l })}
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                      )}
                     </li>
                   );
                 })}
@@ -111,7 +103,7 @@ function LopPage() {
 
       <FormDialog
         open={!!form}
-        title={form?.maLop ? "Cập nhật lớp" : "Thêm lớp"}
+        title="Thêm lớp học"
         description={`Năm học ${namHoc.tenNamHoc}`}
         onClose={() => setForm(null)}
         onSave={() => {

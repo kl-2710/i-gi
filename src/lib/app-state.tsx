@@ -200,7 +200,6 @@ interface Ctx {
     maNamHoc: string;
     maGiaoVien: string;
   }) => KetQua;
-  luuMonHoc: (f: { maMonHoc?: string | undefined; tenMonHoc: string }) => KetQua;
   nhapPPCT: (f: {
     maHocKy: string;
     maKhoi: string;
@@ -931,37 +930,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     [commit],
   );
 
-  const luuMonHoc: Ctx["luuMonHoc"] = useCallback(
-    (f) => {
-      const d = ref.current;
-      const ten = f.tenMonHoc.trim();
-      if (!ten) return { ok: false, message: "Tên môn học không được để trống." };
-      if (
-        d.monHoc.some(
-          (m) => m.tenMonHoc.toLowerCase() === ten.toLowerCase() && m.maMonHoc !== f.maMonHoc,
-        )
-      )
-        return { ok: false, message: "Môn học đã tồn tại." };
-      const ma = f.maMonHoc ?? `MH${String(d.monHoc.length + 1).padStart(2, "0")}`;
-      commit(
-        {
-          ...d,
-          monHoc: f.maMonHoc
-            ? d.monHoc.map((m) => (m.maMonHoc === ma ? { ...m, tenMonHoc: ten } : m))
-            : [...d.monHoc, { maMonHoc: ma, tenMonHoc: ten }],
-        },
-        {
-          hanhDong: f.maMonHoc ? "Cập nhật môn học" : "Thêm môn học",
-          doiTuong: "MON_HOC",
-          maDoiTuong: ma,
-          noiDung: ten,
-        },
-      );
-      return { ok: true, message: `Đã lưu môn ${ten}.` };
-    },
-    [commit],
-  );
-
   // -------------------------------------------------------------- PPCT, TKB (HĐ22–HĐ37)
   const nhapPPCT: Ctx["nhapPPCT"] = useCallback(
     (f) => {
@@ -1639,7 +1607,6 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     themNgayNghi,
     xoaNgayNghi,
     luuLop,
-    luuMonHoc,
     nhapPPCT,
     nhapTKB,
     hinhThanhTietDay,

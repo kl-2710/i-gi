@@ -40,15 +40,15 @@ export const QUYEN: Quyen[] = [
   },
   {
     maQuyen: "danhmuc.xem",
-    tenQuyen: "Xem danh mục",
+    tenQuyen: "Theo dõi danh mục dạy học",
     tenNhomChucNang: "Thiết lập dạy học",
-    moTa: "Xem khối, lớp, môn học, giáo viên",
+    moTa: "Xem năm học, khối/lớp, danh sách giáo viên và môn học",
   },
   {
     maQuyen: "danhmuc.quanly",
-    tenQuyen: "Quản lý danh mục",
+    tenQuyen: "Quản lý khối/lớp học",
     tenNhomChucNang: "Thiết lập dạy học",
-    moTa: "Thêm, sửa khối, lớp, môn học và phân công GVCN",
+    moTa: "Thêm lớp học theo năm học, khối và giáo viên chủ nhiệm",
   },
   {
     maQuyen: "ppct.nhap",

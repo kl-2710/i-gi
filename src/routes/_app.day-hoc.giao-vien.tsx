@@ -45,7 +45,9 @@ function GiaoVienPage() {
   }, [db, ix, namHoc, maHocKy]);
   const loc = rows.filter(
     (r) =>
-      !q || norm(r.g.tenGiaoVien).includes(norm(q)) || r.mon.some((m) => norm(m).includes(norm(q))),
+      !q ||
+      norm(`${r.g.tenGiaoVien} ${r.g.maGiaoVien}`).includes(norm(q)) ||
+      r.mon.some((m) => norm(m).includes(norm(q))),
   );
 
   return (
@@ -61,7 +63,7 @@ function GiaoVienPage() {
           <SearchBar
             value={q}
             onChange={setQ}
-            placeholder="Tìm theo tên hoặc môn…"
+            placeholder="Tìm theo tên, mã giáo viên hoặc môn…"
             className="w-72"
           />
         }

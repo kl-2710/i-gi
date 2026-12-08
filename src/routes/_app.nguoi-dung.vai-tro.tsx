@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { RotateCcw, Save, ShieldCheck } from "lucide-react";
+import { Check, Minus, RotateCcw, Save, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ChiXem, Section } from "@/components/common/Card";
@@ -10,7 +10,7 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { useApp } from "@/lib/app-state";
 import { PHAN_QUYEN_MAC_DINH, QUYEN, ROLES } from "@/lib/permissions";
 import type { Permission, RoleCode } from "@/lib/types";
-import { ROLE_FULL } from "@/lib/types";
+import { ROLE_FULL, ROLE_LABEL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/nguoi-dung/vai-tro")({
@@ -154,6 +154,55 @@ function PhanQuyenPage() {
           )}
         </Section>
       </div>
+
+      <Section
+        className="mt-6"
+        title="Tổng hợp quyền theo phân quyền"
+        description="Bảng đối chiếu nhanh: mỗi dòng là một quyền, mỗi cột là một phân quyền."
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[820px] text-sm">
+            <thead className="bg-muted/60 text-xs text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2.5 text-left font-medium">Quyền</th>
+                {ROLES.map((r) => (
+                  <th key={r} className="w-24 px-2 py-2.5 text-center font-medium">
+                    {ROLE_LABEL[r]}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            {nhom.map((n) => (
+              <tbody key={n} className="divide-y divide-border border-t border-border">
+                <tr className="bg-navy/5">
+                  <td
+                    colSpan={1 + ROLES.length}
+                    className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-navy dark:text-foreground"
+                  >
+                    {n}
+                  </td>
+                </tr>
+                {QUYEN.filter((q) => q.tenNhomChucNang === n).map((q) => (
+                  <tr key={q.maQuyen} className="hover:bg-muted/30">
+                    <td className="px-4 py-2">{q.tenQuyen}</td>
+                    {ROLES.map((r) => (
+                      <td key={r} className="px-2 py-2 text-center">
+                        {db.phanQuyen
+                          .find((p) => p.maPhanQuyen === r)
+                          ?.quyen.includes(q.maQuyen) ? (
+                          <Check className="mx-auto size-4 text-success" />
+                        ) : (
+                          <Minus className="mx-auto size-3.5 text-muted-foreground/40" />
+                        )}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </div>
+      </Section>
     </div>
   );
 }
