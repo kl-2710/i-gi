@@ -15,7 +15,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useApp } from "@/lib/app-state";
-import { MAT_KHAU_DEMO, MAT_KHAU_MAC_DINH } from "@/lib/db";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -31,17 +30,8 @@ export const Route = createFileRoute("/")({
   component: LoginPage,
 });
 
-const DEMO = [
-  { u: "admin", r: "Quản trị viên", p: MAT_KHAU_DEMO },
-  { u: "hieutruong", r: "Ban Giám hiệu", p: MAT_KHAU_DEMO },
-  { u: "tongphutrach", r: "Tổng phụ trách", p: MAT_KHAU_DEMO },
-  { u: "an.nguyen", r: "Giáo viên bộ môn", p: MAT_KHAU_DEMO },
-  { u: "thu.le", r: "GVCN 7A1 kiêm GVBM", p: MAT_KHAU_DEMO },
-  { u: "huong.dinh", r: "Tài khoản mới (đổi MK lần đầu)", p: MAT_KHAU_MAC_DINH },
-];
-
 function LoginPage() {
-  const { dangNhap, me, sanSang, resetDuLieu } = useApp();
+  const { dangNhap, me, sanSang } = useApp();
   const navigate = useNavigate();
   useEffect(() => {
     if (sanSang && me) navigate({ to: "/dashboard", replace: true });
@@ -208,40 +198,6 @@ function LoginPage() {
                 Quên mật khẩu? Vui lòng liên hệ Quản trị viên để được đặt lại.
               </p>
             </form>
-          </div>
-
-          <div className="mt-5 rounded-xl border border-dashed border-border bg-card/60 p-4">
-            <p className="text-xs font-medium text-foreground">Tài khoản dùng thử</p>
-            <p className="text-[11px] text-muted-foreground">
-              Bấm để điền sẵn. Mật khẩu: {MAT_KHAU_DEMO}
-            </p>
-            <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
-              {DEMO.map((d) => (
-                <button
-                  key={d.u}
-                  type="button"
-                  onClick={() => {
-                    setU(d.u);
-                    setP(d.p);
-                    setErr("");
-                  }}
-                  className="rounded-md border border-border bg-card px-2.5 py-1.5 text-left text-xs transition-colors hover:border-primary/50 hover:bg-primary/5"
-                >
-                  <span className="block font-medium">{d.u}</span>
-                  <span className="block truncate text-muted-foreground">{d.r}</span>
-                </button>
-              ))}
-            </div>
-            <button
-              type="button"
-              className="mt-3 text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
-              onClick={() => {
-                resetDuLieu();
-                toast.success("Đã khôi phục dữ liệu mẫu ban đầu.");
-              }}
-            >
-              Khôi phục dữ liệu mẫu ban đầu
-            </button>
           </div>
         </div>
       </main>
