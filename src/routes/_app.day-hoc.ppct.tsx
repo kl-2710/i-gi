@@ -1,354 +1,362 @@
 import { useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, ClipboardList, Eye, FileSpreadsheet, Plus } from "lucide-react";
+import { createFileRoute } from "@tanstack/react-router";
+import { BookOpenCheck, FileUp, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
-import { FilterField, ScrollTable, SearchBar, TableCard, TableToolbar } from "@/components/common/DataTable";
-import { EmptyState, NoPermissionState } from "@/components/common/States";
+import { ChiXem, Section, SimpleTable, Td } from "@/components/common/Card";
+import { ChonTep, KetQuaKiemTra } from "@/components/common/ImportCSV";
+import { EmptyState } from "@/components/common/States";
 import { Pill } from "@/components/common/StatusBadge";
-import { FileUpload } from "@/components/common/FileUpload";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { ChuaCoHocKy } from "@/components/common/States";
+import type { HocKy } from "@/lib/types";
 import { useApp } from "@/lib/app-state";
-import { SUBJECTS, NAM_HOC } from "@/lib/mock-data";
-
-type PpctDataset = {
-  id: string;
-  code: string;
-  year: string;
-  grade: string;
-  subject: string;
-  file: string;
-  importedAt: string;
-  status: "Đã nhập" | "Có lỗi cần xử lý";
-  totalLessons: number;
-};
-
-type PpctDetail = {
-  no: number;
-  semester: "Học kỳ I" | "Học kỳ II";
-  content: string;
-};
-
-const INITIAL_DATASETS: PpctDataset[] = [
-  {
-    id: "PPCT001",
-    code: "PPCT000001",
-    year: "2024 - 2025",
-    grade: "Khối 7",
-    subject: "Toán",
-    file: "PPCT Toán 7 (Năm học 2024-2025).pdf",
-    importedAt: "18/08/2024 09:15",
-    status: "Đã nhập",
-    totalLessons: 140,
-  },
-  {
-    id: "PPCT002",
-    code: "PPCT000002",
-    year: "2025 - 2026",
-    grade: "Khối 8",
-    subject: "Ngữ văn",
-    file: "PPCT Ngữ văn 8 - 2025-2026.pdf",
-    importedAt: "20/08/2025 10:20",
-    status: "Đã nhập",
-    totalLessons: 140,
-  },
-  {
-    id: "PPCT003",
-    code: "PPCT000003",
-    year: "2025 - 2026",
-    grade: "Khối 7",
-    subject: "Toán",
-    file: "PPCT Toán 7 - 2025-2026.pdf",
-    importedAt: "20/08/2025 10:40",
-    status: "Đã nhập",
-    totalLessons: 140,
-  },
-];
-
-const DETAILS: Record<string, PpctDetail[]> = {
-  PPCT001: [
-    { no: 1, semester: "Học kỳ I", content: "Tập hợp. Phần tử của tập hợp" },
-    { no: 2, semester: "Học kỳ I", content: "Phép cộng và phép trừ số hữu tỉ" },
-    { no: 3, semester: "Học kỳ I", content: "Lũy thừa với số mũ tự nhiên" },
-    { no: 4, semester: "Học kỳ I", content: "Số vô tỉ. Căn bậc hai số học" },
-    { no: 71, semester: "Học kỳ II", content: "Quan hệ giữa các yếu tố trong tam giác" },
-    { no: 72, semester: "Học kỳ II", content: "Đại lượng tỉ lệ và ứng dụng" },
-    { no: 73, semester: "Học kỳ II", content: "Ôn tập cuối năm" },
-  ],
-  PPCT002: [
-    { no: 1, semester: "Học kỳ I", content: "Truyện ngắn và đặc điểm thể loại" },
-    { no: 2, semester: "Học kỳ I", content: "Thực hành tiếng Việt" },
-    { no: 70, semester: "Học kỳ II", content: "Nghị luận xã hội" },
-    { no: 71, semester: "Học kỳ II", content: "Ôn tập cuối năm" },
-  ],
-  PPCT003: [
-    { no: 1, semester: "Học kỳ I", content: "Ôn tập số hữu tỉ" },
-    { no: 2, semester: "Học kỳ I", content: "Số thực" },
-    { no: 71, semester: "Học kỳ II", content: "Biểu thức đại số" },
-    { no: 72, semester: "Học kỳ II", content: "Ôn tập cuối năm" },
-  ],
-};
-
-const YEAR_OPTIONS = Array.from({ length: 9 }, (_, index) => {
-  const start = new Date().getFullYear() - 5 + index;
-  return `${start} - ${start + 1}`;
-});
-const GRADE_OPTIONS = ["Khối 6", "Khối 7", "Khối 8", "Khối 9"];
+import { downloadText, toCSV } from "@/lib/csv";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/day-hoc/ppct")({
-  head: () => ({
-    meta: [
-      { title: "PPCT — Sổ đầu bài THCS Khương Mai" },
-      { name: "description", content: "Danh sách và nhập dữ liệu phân phối chương trình theo năm học, khối và môn học." },
-    ],
-  }),
-  component: PpctPage,
+  head: () => ({ meta: [{ title: "Phân phối chương trình — THCS Khương Mai" }] }),
+  component: PPCTPage,
 });
 
-function PpctPage() {
-  const { can, setPpctUploaded } = useApp();
-  const [datasets, setDatasets] = useState<PpctDataset[]>(INITIAL_DATASETS);
-  const [yearFilter, setYearFilter] = useState("all");
-  const [gradeFilter, setGradeFilter] = useState("all");
-  const [subjectFilter, setSubjectFilter] = useState("all");
-  const [query, setQuery] = useState("");
-  const [importOpen, setImportOpen] = useState(false);
-  const [selected, setSelected] = useState<PpctDataset | null>(null);
-  const [importYear, setImportYear] = useState(NAM_HOC);
-  const [importGrade, setImportGrade] = useState("Khối 6");
-  const [importSubject, setImportSubject] = useState(SUBJECTS[0]?.name ?? "Toán");
-  const [uploadedFile, setUploadedFile] = useState<string | null>(null);
+type Dong = { soThuTuTiet: number; noiDungBaiDay: string };
 
-  const filtered = useMemo(
-    () =>
-      datasets.filter((row) => {
-        if (yearFilter !== "all" && row.year !== yearFilter) return false;
-        if (gradeFilter !== "all" && row.grade !== gradeFilter) return false;
-        if (subjectFilter !== "all" && row.subject !== subjectFilter) return false;
-        return `${row.code} ${row.subject} ${row.grade} ${row.year} ${row.file}`.toLowerCase().includes(query.toLowerCase());
-      }),
-    [datasets, yearFilter, gradeFilter, subjectFilter, query],
+function PPCTPage() {
+  const { hocKy } = useApp();
+  return hocKy ? <PPCTPageInner hocKy={hocKy} /> : <ChuaCoHocKy />;
+}
+
+function PPCTPageInner({ hocKy }: { hocKy: HocKy }) {
+  const { db, ix, can, namHoc, nhapPPCT } = useApp();
+  const quanLy = can("ppct.nhap");
+  const [chon, setChon] = useState<{ maKhoi: string; maMonHoc: string } | null>(null);
+  const [nhap, setNhap] = useState<{ maKhoi: string; maMonHoc: string } | null>(null);
+
+  const ppcts = useMemo(() => db.ppct.filter((p) => p.maHocKy === hocKy.maHocKy), [db.ppct, hocKy]);
+  const soTiet = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const c of db.chiTietPPCT) m.set(c.maPPCT, (m.get(c.maPPCT) ?? 0) + 1);
+    return m;
+  }, [db.chiTietPPCT]);
+  const daDung = useMemo(() => {
+    const s = new Set<string>();
+    for (const t of db.tietDay) {
+      const c = ix.ctPPCT.get(t.maChiTietPPCT);
+      if (c) s.add(c.maPPCT);
+    }
+    return s;
+  }, [db.tietDay, ix]);
+  const tim = (k: string, m: string) => ppcts.find((p) => p.maKhoi === k && p.maMonHoc === m);
+  const daChon = chon ? tim(chon.maKhoi, chon.maMonHoc) : undefined;
+  const chiTiet = daChon
+    ? db.chiTietPPCT
+        .filter((c) => c.maPPCT === daChon.maPPCT)
+        .sort((a, b) => a.soThuTuTiet - b.soThuTuTiet)
+    : [];
+  const tong = db.khoi.length * db.monHoc.length;
+
+  return (
+    <div>
+      <PageHeader
+        title="Phân phối chương trình (PPCT)"
+        description="Mỗi khối – môn trong học kỳ có một PPCT: danh sách tiết theo số thứ tự và nội dung bài dạy. Đây là nguồn nội dung bài dạy khi hình thành tiết dạy."
+        crumbs={[{ label: "Thiết lập dạy học" }, { label: "PPCT" }]}
+        actions={
+          quanLy && (
+            <Button
+              onClick={() =>
+                setNhap({ maKhoi: chon?.maKhoi ?? "K6", maMonHoc: chon?.maMonHoc ?? "TOAN" })
+              }
+            >
+              <FileUp className="size-4" />
+              Nhập PPCT
+            </Button>
+          )
+        }
+      />
+      {!quanLy && <ChiXem>Bạn chỉ được xem. Ban Giám hiệu nhập PPCT.</ChiXem>}
+
+      <Section
+        title={`Ma trận PPCT – ${hocKy.tenHocKy} năm học ${namHoc.tenNamHoc}`}
+        description={`Đã nhập ${ppcts.length}/${tong} khối – môn. Bấm vào ô để xem chi tiết.`}
+      >
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[760px] text-sm">
+            <thead className="bg-muted/50 text-xs text-muted-foreground">
+              <tr>
+                <th className="px-4 py-2.5 text-left font-medium">Môn học</th>
+                {db.khoi.map((k) => (
+                  <th key={k.maKhoi} className="px-2 py-2.5 text-center font-medium">
+                    {k.tenKhoi}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-border">
+              {db.monHoc.map((m) => (
+                <tr key={m.maMonHoc}>
+                  <td className="px-4 py-1.5 font-medium">{m.tenMonHoc}</td>
+                  {db.khoi.map((k) => {
+                    const p = tim(k.maKhoi, m.maMonHoc);
+                    const active = chon?.maKhoi === k.maKhoi && chon.maMonHoc === m.maMonHoc;
+                    return (
+                      <td key={k.maKhoi} className="px-2 py-1.5 text-center">
+                        <button
+                          type="button"
+                          onClick={() => setChon({ maKhoi: k.maKhoi, maMonHoc: m.maMonHoc })}
+                          className={cn(
+                            "w-full rounded-md border px-2 py-1.5 text-xs transition-colors",
+                            p
+                              ? "border-success/30 bg-success/8 text-foreground hover:bg-success/15"
+                              : "border-dashed border-border text-muted-foreground hover:bg-muted",
+                            active && "ring-2 ring-primary",
+                          )}
+                        >
+                          {p ? `${soTiet.get(p.maPPCT) ?? 0} tiết` : "Chưa nhập"}
+                        </button>
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </Section>
+
+      {chon && (
+        <Section
+          className="mt-4"
+          title={`${ix.mon.get(chon.maMonHoc)?.tenMonHoc} – ${ix.khoi.get(chon.maKhoi)?.tenKhoi}`}
+          description={daChon ? `Tệp: ${daChon.tepPPCT} · ${chiTiet.length} tiết` : "Chưa có PPCT"}
+          actions={
+            <>
+              {daChon && daDung.has(daChon.maPPCT) && (
+                <Pill tone="info">
+                  <Lock className="size-3" />
+                  Đã dùng để hình thành tiết dạy
+                </Pill>
+              )}
+              {quanLy && !(daChon && daDung.has(daChon.maPPCT)) && (
+                <Button size="sm" variant="outline" onClick={() => setNhap(chon)}>
+                  <FileUp className="size-4" />
+                  {daChon ? "Nhập lại" : "Nhập PPCT"}
+                </Button>
+              )}
+            </>
+          }
+        >
+          {daChon ? (
+            <div className="max-h-[420px] overflow-auto">
+              <SimpleTable head={["Tiết", "Nội dung bài dạy"]} minWidth={480}>
+                {chiTiet.map((c) => (
+                  <tr key={c.maChiTietPPCT}>
+                    <Td className="w-20 tabular-nums text-muted-foreground">{c.soThuTuTiet}</Td>
+                    <Td>{c.noiDungBaiDay}</Td>
+                  </tr>
+                ))}
+              </SimpleTable>
+            </div>
+          ) : (
+            <EmptyState
+              title="Chưa có PPCT"
+              description="Khối – môn này chưa được nhập phân phối chương trình cho học kỳ đang xem."
+            />
+          )}
+        </Section>
+      )}
+
+      {nhap && (
+        <NhapPPCTDialog
+          hocKy={hocKy}
+          init={nhap}
+          onClose={() => setNhap(null)}
+          onSave={(f) => {
+            const r = nhapPPCT({ ...f, maHocKy: hocKy.maHocKy });
+            (r.ok ? toast.success : toast.error)(r.message);
+            if (r.ok) {
+              setChon({ maKhoi: f.maKhoi, maMonHoc: f.maMonHoc });
+              setNhap(null);
+            }
+          }}
+        />
+      )}
+    </div>
   );
+}
 
-  if (!can("ppct.upload")) {
-    return (
-      <div>
-        <PageHeader title="PPCT" crumbs={[{ label: "Quản lý danh mục và dữ liệu dạy học" }, { label: "PPCT" }]} />
-        <NoPermissionState message="Chỉ BGH được phép nhập PPCT." />
-      </div>
-    );
-  }
+function NhapPPCTDialog({
+  hocKy,
+  init,
+  onClose,
+  onSave,
+}: {
+  hocKy: HocKy;
+  init: { maKhoi: string; maMonHoc: string };
+  onClose: () => void;
+  onSave: (f: { maKhoi: string; maMonHoc: string; tepPPCT: string; dong: Dong[] }) => void;
+}) {
+  const { db, ix } = useApp();
+  const [maKhoi, setKhoi] = useState(init.maKhoi);
+  const [maMonHoc, setMon] = useState(init.maMonHoc);
+  const [tep, setTep] = useState<{ ten: string; dong: Dong[]; loi: string[] } | null>(null);
+  const soTuan = db.tuanHoc.filter((t) => t.maHocKy === hocKy.maHocKy).length || 18;
+  const tenMon = ix.mon.get(maMonHoc)?.tenMonHoc ?? "";
 
-  const openImport = () => {
-    setImportYear(NAM_HOC);
-    setImportGrade("Khối 6");
-    setImportSubject(SUBJECTS[0]?.name ?? "Toán");
-    setUploadedFile(null);
-    setImportOpen(true);
+  const kiemTra = (ten: string, rows: string[][]) => {
+    const loi: string[] = [];
+    const dong: Dong[] = [];
+    const body = rows[0] && isNaN(Number(rows[0][0])) ? rows.slice(1) : rows; // bỏ dòng tiêu đề
+    body.forEach((r, i) => {
+      const stt = Number(r[0]);
+      const nd = (r[1] ?? "").trim();
+      if (!Number.isInteger(stt) || stt < 1)
+        loi.push(`Dòng ${i + 2}: số thứ tự tiết không hợp lệ ("${r[0] ?? ""}")`);
+      else if (stt !== dong.length + 1)
+        loi.push(
+          `Dòng ${i + 2}: số thứ tự tiết phải liên tục (mong đợi ${dong.length + 1}, gặp ${stt})`,
+        );
+      if (!nd) loi.push(`Dòng ${i + 2}: thiếu nội dung bài dạy`);
+      else if (nd.length > 255) loi.push(`Dòng ${i + 2}: nội dung bài dạy dài quá 255 ký tự`);
+      if (Number.isInteger(stt) && nd) dong.push({ soThuTuTiet: stt, noiDungBaiDay: nd });
+    });
+    if (body.length === 0) loi.push("Tệp không có dòng dữ liệu.");
+    setTep({ ten, dong, loi });
   };
 
-  const saveImport = () => {
-    if (!uploadedFile) {
-      toast.error("Thông tin không hợp lệ");
-      return;
-    }
-    if (!/\.pdf$/i.test(uploadedFile)) {
-      toast.error("Thông tin không hợp lệ");
-      return;
-    }
-
-    const duplicate = datasets.some(
-      (d) => d.year === importYear && d.grade === importGrade && d.subject === importSubject,
+  const mau = (): Dong[] => {
+    // Số tiết/tuần lấy theo một lớp của khối trong TKB gần nhất; mặc định 2.
+    const tkb = [...db.tkb].sort((a, b) => b.ngayApDung.localeCompare(a.ngayApDung))[0];
+    const lop = db.lop.find(
+      (l) =>
+        l.maKhoi === maKhoi &&
+        db.chiTietTKB.some((c) => c.maTKB === tkb?.maTKB && c.maLop === l.maLop),
     );
-    if (duplicate) {
-      toast.error("Thông tin không hợp lệ");
-      return;
-    }
-
-    const sequence = datasets.length + 1;
-    const code = `PPCT${String(sequence).padStart(6, "0")}`;
-    const id = code;
-    const created: PpctDataset = {
-      id,
-      code,
-      year: importYear,
-      grade: importGrade,
-      subject: importSubject,
-      file: uploadedFile,
-      importedAt: new Date().toLocaleString("vi-VN", { hour12: false }),
-      status: "Đã nhập",
-      totalLessons: 140,
-    };
-    setDatasets((prev) => [created, ...prev]);
-    setPpctUploaded(importYear === NAM_HOC);
-    setImportOpen(false);
-    setSelected(created);
-    toast.success("Đã lưu PPCT và hình thành dữ liệu chi tiết.");
+    const tietTuan =
+      db.chiTietTKB.filter(
+        (c) => c.maTKB === tkb?.maTKB && c.maLop === lop?.maLop && c.maMonHoc === maMonHoc,
+      ).length || 2;
+    return Array.from({ length: soTuan * tietTuan }, (_, i) => ({
+      soThuTuTiet: i + 1,
+      noiDungBaiDay: `${tenMon} ${maKhoi.slice(1)} – Bài ${Math.floor(i / 2) + 1}${i % 2 ? " (tiếp)" : ""}`,
+    }));
   };
 
   return (
-    <div className="space-y-5">
-      <PageHeader
-        title="PPCT - Phân phối chương trình"
-        description="Mỗi tệp PPCT thuộc một môn học và một khối của một năm học, áp dụng cho cả Học kỳ I và Học kỳ II."
-        crumbs={[{ label: "Quản lý danh mục và dữ liệu dạy học" }, { label: "PPCT" }]}
-        actions={
-          <Button onClick={openImport}>
-            <Plus className="size-4" />
-            Nhập PPCT
-          </Button>
-        }
-      />
-
-      <TableCard>
-        <div className="border-b border-border p-4">
-          <h2 className="text-base font-semibold">Danh sách dữ liệu PPCT đã nhập</h2>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Mỗi dòng tương ứng với một tệp PPCT đã được hệ thống tiếp nhận và chuẩn hóa.
-          </p>
+    <Dialog open onOpenChange={(v) => !v && onClose()}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <BookOpenCheck className="size-5 text-primary" />
+            Nhập phân phối chương trình
+          </DialogTitle>
+          <DialogDescription>
+            {hocKy.tenHocKy}. Nếu khối – môn đã có PPCT chưa dùng, tệp mới sẽ thay thế bản cũ.
+          </DialogDescription>
+        </DialogHeader>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <Label>Khối</Label>
+            <Select value={maKhoi} onValueChange={setKhoi}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {db.khoi.map((k) => (
+                  <SelectItem key={k.maKhoi} value={k.maKhoi}>
+                    {k.tenKhoi}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <div className="space-y-1.5">
+            <Label>Môn học</Label>
+            <Select value={maMonHoc} onValueChange={setMon}>
+              <SelectTrigger>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {db.monHoc.map((m) => (
+                  <SelectItem key={m.maMonHoc} value={m.maMonHoc}>
+                    {m.tenMonHoc}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
         </div>
-        <TableToolbar>
-          <SearchBar value={query} onChange={setQuery} placeholder="Tìm theo mã PPCT, môn, khối, năm học, tên tệp..." />
-          <FilterField label="Năm học">
-            <Select value={yearFilter} onValueChange={setYearFilter}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tất cả năm học</SelectItem>
-                {YEAR_OPTIONS.map((year) => <SelectItem key={year} value={year}>{year}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </FilterField>
-          <FilterField label="Khối">
-            <Select value={gradeFilter} onValueChange={setGradeFilter}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tất cả khối</SelectItem>
-                {GRADE_OPTIONS.map((grade) => <SelectItem key={grade} value={grade}>{grade}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </FilterField>
-          <FilterField label="Môn học">
-            <Select value={subjectFilter} onValueChange={setSubjectFilter}>
-              <SelectTrigger><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Tất cả môn học</SelectItem>
-                {SUBJECTS.map((s) => <SelectItem key={s.code} value={s.name}>{s.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </FilterField>
-        </TableToolbar>
-
-        {filtered.length === 0 ? (
-          <EmptyState title="Chưa có dữ liệu PPCT phù hợp" description="Hãy điều chỉnh bộ lọc hoặc nhập một tệp PPCT mới." />
-        ) : (
-          <ScrollTable>
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Mã PPCT</TableHead>
-                  <TableHead>Năm học</TableHead>
-                  <TableHead>Khối</TableHead>
-                  <TableHead>Môn học</TableHead>
-                  <TableHead>Tệp nguồn</TableHead>
-                  <TableHead>Trạng thái</TableHead>
-                  <TableHead className="text-right">Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {filtered.map((row) => (
-                  <TableRow key={row.id}>
-                    <TableCell className="font-mono text-xs">{row.code}</TableCell>
-                    <TableCell>{row.year}</TableCell>
-                    <TableCell>{row.grade}</TableCell>
-                    <TableCell className="font-medium">{row.subject}</TableCell>
-                    <TableCell className="max-w-[260px]"><div className="flex items-center gap-2"><FileSpreadsheet className="size-4 shrink-0 text-success" /><span className="truncate">{row.file}</span></div></TableCell>
-                    <TableCell><Pill tone={row.status === "Đã nhập" ? "success" : "danger"}>{row.status}</Pill></TableCell>
-                    <TableCell className="text-right">
-                      <Button variant="outline" size="sm" onClick={() => setSelected(row)}>
-                        <Eye className="size-4" />Xem
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </ScrollTable>
-        )}
-      </TableCard>
-
-      <Dialog open={importOpen} onOpenChange={setImportOpen}>
-        <DialogContent className="sm:max-w-2xl">
-          <DialogHeader>
-            <DialogTitle>Nhập PPCT</DialogTitle>
-          </DialogHeader>
-          <div className="grid gap-4 sm:grid-cols-3">
-            <div className="space-y-1.5">
-              <Label>Năm học</Label>
-              <Select value={importYear} onValueChange={setImportYear}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{YEAR_OPTIONS.map((year) => <SelectItem key={year} value={year}>{year}</SelectItem>)}</SelectContent></Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Khối lớp</Label>
-              <Select value={importGrade} onValueChange={setImportGrade}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{GRADE_OPTIONS.map((grade) => <SelectItem key={grade} value={grade}>{grade}</SelectItem>)}</SelectContent></Select>
-            </div>
-            <div className="space-y-1.5">
-              <Label>Môn học</Label>
-              <Select value={importSubject} onValueChange={setImportSubject}><SelectTrigger><SelectValue /></SelectTrigger><SelectContent>{SUBJECTS.map((s) => <SelectItem key={s.code} value={s.name}>{s.name}</SelectItem>)}</SelectContent></Select>
-            </div>
-          </div>
-          <div className="space-y-3">
-            <Label>Tệp PPCT</Label>
-            <FileUpload
-              accept=".pdf"
-              hint="Chỉ hỗ trợ tệp PDF, dung lượng tối đa 10MB"
-              suggestedName={`PPCT_${importSubject.replace(/\s+/g, "_")}_${importGrade.replace("Khối ", "K")}_${importYear.replace(/\s/g, "")}.pdf`}
-              onUploaded={(name) => setUploadedFile(name)}
-            />
-            {uploadedFile && validated && (
-              <ValidationResult total={140} valid={140} errors={0} warnings={0} issues={[]} />
+        <ChonTep
+          tenTep={tep?.ten ?? null}
+          onDoc={kiemTra}
+          moTaCot={
+            <>
+              Cột: <b>Số thứ tự tiết</b>, <b>Nội dung bài dạy</b>
+            </>
+          }
+          onTaiMau={() =>
+            downloadText(
+              `PPCT_mau.csv`,
+              toCSV([
+                ["Số thứ tự tiết", "Nội dung bài dạy"],
+                [1, "Bài 1. ..."],
+                [2, "Bài 1. ... (tiếp)"],
+              ]),
+              "text/csv",
+            )
+          }
+          onDungMau={() => {
+            const d = mau();
+            setTep({ ten: `PPCT_${maKhoi}_${maMonHoc}_${hocKy.maHocKy}.csv`, dong: d, loi: [] });
+          }}
+        />
+        {tep && (
+          <>
+            <KetQuaKiemTra hopLe={tep.dong.length} loi={tep.loi} />
+            {tep.loi.length === 0 && (
+              <div className="max-h-48 overflow-auto rounded-lg border border-border">
+                <SimpleTable head={["Tiết", "Nội dung bài dạy"]} minWidth={400}>
+                  {tep.dong.slice(0, 50).map((d) => (
+                    <tr key={d.soThuTuTiet}>
+                      <Td className="w-16 py-1.5 tabular-nums text-muted-foreground">
+                        {d.soThuTuTiet}
+                      </Td>
+                      <Td className="py-1.5">{d.noiDungBaiDay}</Td>
+                    </tr>
+                  ))}
+                </SimpleTable>
+              </div>
             )}
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setImportOpen(false)}>Hủy</Button>
-            <Button disabled={!uploadedFile} onClick={saveImport}><ClipboardList className="size-4" />Lưu PPCT</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={!!selected} onOpenChange={(v) => !v && setSelected(null)}>
-        <DialogContent className="sm:max-w-5xl">
-          <DialogHeader>
-            <DialogTitle>{selected?.subject} · {selected?.grade} · {selected?.year}</DialogTitle>
-            <DialogDescription>
-              Chi tiết dữ liệu đã được hệ thống chuẩn hóa từ tệp {selected?.file}.
-            </DialogDescription>
-          </DialogHeader>
-          <div className="grid gap-3 sm:grid-cols-4">
-            <div><p className="text-xs text-muted-foreground">Mã PPCT</p><p className="font-medium">{selected?.code}</p></div>
-            <div><p className="text-xs text-muted-foreground">Số tiết</p><p className="font-medium">{selected?.totalLessons}</p></div>
-            <div><p className="text-xs text-muted-foreground">Ngày nhập</p><p className="font-medium">{selected?.importedAt}</p></div>
-            <div><p className="text-xs text-muted-foreground">Trạng thái</p><Pill tone="success">{selected?.status}</Pill></div>
-          </div>
-          <ScrollTable>
-            <Table>
-              <TableHeader><TableRow><TableHead>STT tiết</TableHead><TableHead>Học kỳ</TableHead><TableHead>Nội dung bài dạy</TableHead></TableRow></TableHeader>
-              <TableBody>
-                {(selected ? DETAILS[selected.id] ?? [] : []).map((d) => (
-                  <TableRow key={d.no}><TableCell>Tiết {d.no}</TableCell><TableCell>{d.semester}</TableCell><TableCell>{d.content}</TableCell></TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </ScrollTable>
-        </DialogContent>
-      </Dialog>
-
-      <div className="flex flex-col gap-3 rounded-xl border border-primary/25 bg-primary/5 p-4 sm:flex-row sm:items-center sm:justify-between">
-        <p className="text-sm">Dữ liệu PPCT được dùng làm nguồn xác định nội dung và số thứ tự tiết khi hình thành dữ liệu tiết dạy.</p>
-        <Button asChild size="sm"><Link to="/day-hoc/tkb">Tới nhập TKB<ArrowRight className="size-4" /></Link></Button>
-      </div>
-    </div>
+          </>
+        )}
+        <DialogFooter>
+          <Button variant="outline" onClick={onClose}>
+            Hủy
+          </Button>
+          <Button
+            disabled={!tep || tep.loi.length > 0}
+            onClick={() => tep && onSave({ maKhoi, maMonHoc, tepPPCT: tep.ten, dong: tep.dong })}
+          >
+            Lưu PPCT
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

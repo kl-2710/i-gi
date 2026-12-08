@@ -61,7 +61,9 @@ export function FileUpload({
         <div className="rounded-full bg-primary/10 p-3">
           <Upload className="size-6 text-primary" />
         </div>
-        <p className="text-sm font-medium text-foreground">Kéo thả tệp vào đây hoặc chọn tệp từ máy tính</p>
+        <p className="text-sm font-medium text-foreground">
+          Kéo thả tệp vào đây hoặc chọn tệp từ máy tính
+        </p>
         <p className="text-xs text-muted-foreground">{hint}</p>
         <Button
           type="button"

@@ -1,355 +1,847 @@
-import { useState } from "react";
-import { createFileRoute, useParams, Link } from "@tanstack/react-router";
-import { CheckCircle2, Cpu, Eye, Lock, Save, UserCheck } from "lucide-react";
+import { useMemo, useState } from "react";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CalendarOff,
+  Check,
+  CheckCheck,
+  ChevronLeft,
+  ChevronRight,
+  Eye,
+  Lock,
+  LockOpen,
+  MessageSquareWarning,
+  MoreHorizontal,
+  PenLine,
+  ShieldCheck,
+  Undo2,
+  X,
+} from "lucide-react";
 import { toast } from "sonner";
-import { PageHeader } from "@/components/common/PageHeader";
-import { ActionDialog } from "@/components/common/ActionDialog";
-import { Pill } from "@/components/common/StatusBadge";
-import { EmptyState } from "@/components/common/States";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useApp } from "@/lib/app-state";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Switch } from "@/components/ui/switch";
+import { Progress } from "@/components/ui/progress";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { EmptyState } from "@/components/common/States";
+import { SoBadge, TietBadge, TuanBadge, Pill } from "@/components/common/StatusBadge";
+import { TietDialog } from "@/components/so-dau-bai/TietDialog";
+import { ReasonDialog } from "@/components/so-dau-bai/ReasonDialog";
+import { TraLaiDialog } from "@/components/so-dau-bai/TraLaiDialog";
+import { useApp, type TietView } from "@/lib/app-state";
+import {
+  addDays,
+  fmtDate,
+  fmtDateTime,
+  ketThucTiet,
+  THU_LABEL,
+  thuCua,
+  todayISO,
+} from "@/lib/date";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/so-dau-bai/$id")({
-  validateSearch: (search) => ({
-    mode: search.mode === "edit" ? "edit" : search.mode === "class" ? "class" : "view",
-    className: typeof search.className === "string" ? search.className : "",
+  validateSearch: (s: Record<string, unknown>) => ({
+    tuan: typeof s["tuan"] === "string" ? (s["tuan"] as string) : undefined,
   }),
-  head: () => ({
-    meta: [
-      { title: "Chi tiết Sổ đầu bài — THCS Khương Mai" },
-      { name: "description", content: "Chi tiết dữ liệu tiết dạy được hình thành từ TKB và PPCT và các thông tin do GVBM cập nhật." },
-    ],
-  }),
-  component: BookDetailPage,
+  head: () => ({ meta: [{ title: "Sổ đầu bài — THCS Khương Mai" }] }),
+  component: SoDauBaiPage,
 });
 
-function BookDetailPage() {
-  const { id } = useParams({ from: "/_app/so-dau-bai/$id" });
-  const { mode, className } = Route.useSearch();
-  const { books, can, user, role, updateBook } = useApp();
-  const book = books.find((b) => b.id === id);
+type HanhDong = { kieu: "denghi" | "chophep" | "khongchapnhan"; tiet: TietView } | null;
 
-  const [comment, setComment] = useState(book?.comment ?? "");
-  const [score, setScore] = useState(book?.score?.toString() ?? "");
-  const [rank, setRank] = useState(book?.rank ?? "");
-  const [absentCount, setAbsentCount] = useState(book?.absentCount?.toString() ?? "");
-  const [confirmGvbm, setConfirmGvbm] = useState(false);
+function SoDauBaiPage() {
+  const { id } = Route.useParams();
+  const { tuan: tuanParam } = Route.useSearch();
+  const navigate = useNavigate();
+  const app = useApp();
+  const { ix, db, view, me, can, role, phamVi } = app;
+  const so = ix.so.get(id);
+  const [moTiet, setMoTiet] = useState<string | null>(null);
+  const [hanhDong, setHanhDong] = useState<HanhDong>(null);
+  const [traLai, setTraLai] = useState<"tuchoi" | "mokhoa" | null>(null);
+  const [xacNhanNam, setXacNhanNam] = useState(false);
+  const [khoa, setKhoa] = useState(false);
+  const [cuaToi, setCuaToi] = useState(false);
 
-  if (mode === "class") {
-    const classBooks = books
-      .filter((book) => book.className === className)
-      .sort((a, b) => a.date.localeCompare(b.date) || a.period - b.period);
-    const schoolViewer = role === "BGH" || role === "TPT" || role === "ADMIN";
+  const lop = so ? ix.lop.get(so.maLop) : undefined;
+  const dsTuan = useMemo(
+    () =>
+      so
+        ? (ix.soTuanBySo.get(so.maSoDauBai) ?? [])
+            .map((st) => ({ st, tuan: ix.tuan.get(st.maTuanHoc)! }))
+            .sort((a, b) => a.tuan.soTuan - b.tuan.soTuan)
+        : [],
+    [ix, so],
+  );
+  const tietTheoTuan = useMemo(() => {
+    const m = new Map<string, TietView[]>();
+    for (const { st } of dsTuan)
+      m.set(st.maSoDauBaiTuan, (ix.tietBySoTuan.get(st.maSoDauBaiTuan) ?? []).map(view));
+    return m;
+  }, [dsTuan, ix, view]);
 
-    if (!schoolViewer || !can("book.view.all") || !className || classBooks.length === 0) {
-      return (
-        <div>
-          <PageHeader
-            title="Danh sách tiết dạy"
-            crumbs={[{ label: "Quản lý Sổ đầu bài", to: "/so-dau-bai" }, { label: "Danh sách tiết dạy" }]}
-          />
-          <EmptyState
-            title="Không tìm thấy dữ liệu"
-            description="Lớp không tồn tại hoặc bạn không có quyền xem dữ liệu của lớp này."
-          />
-        </div>
-      );
-    }
-
+  if (!so || !lop || !me) {
     return (
-      <div className="space-y-5">
-        <PageHeader
-          title={"Danh sách tiết dạy lớp " + className}
-          description={"Năm học " + (classBooks[0]?.year ?? "-") + " · " + (classBooks[0]?.semester ?? "-")}
-          crumbs={[
-            { label: "Quản lý Sổ đầu bài", to: "/so-dau-bai" },
-            { label: "Lớp " + className },
-          ]}
-          actions={
-            <Button asChild variant="outline">
-              <Link to="/so-dau-bai">Quay lại</Link>
-            </Button>
-          }
-        />
-
-        <section className="rounded-xl border border-border bg-card p-4 shadow-card sm:p-6">
-          <h2 className="mb-4 text-base font-semibold">Danh sách tiết dạy</h2>
-          <div className="overflow-x-auto">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Ngày</TableHead>
-                  <TableHead>Thứ</TableHead>
-                  <TableHead>Tiết</TableHead>
-                  <TableHead>Môn</TableHead>
-                  <TableHead>Giáo viên</TableHead>
-                  <TableHead>Nội dung từ PPCT</TableHead>
-                  <TableHead>Trạng thái tiết dạy</TableHead>
-                  <TableHead className="text-right">Thao tác</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {classBooks.map((lesson) => (
-                  <TableRow key={lesson.id}>
-                    <TableCell>{lesson.date}</TableCell>
-                    <TableCell>{lesson.weekday}</TableCell>
-                    <TableCell>{"Tiết " + lesson.period}</TableCell>
-                    <TableCell>{lesson.subject}</TableCell>
-                    <TableCell>{lesson.teacher}</TableCell>
-                    <TableCell className="max-w-[320px] truncate">{lesson.plannedContent}</TableCell>
-                    <TableCell>
-                      <Pill tone={lesson.gvbmConfirm ? "success" : "warning"}>
-                        {lesson.gvbmConfirm ? "GVBM đã xác nhận" : "-"}
-                      </Pill>
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button asChild variant="ghost" size="icon" title="Xem thông tin tiết dạy">
-                        <Link to="/so-dau-bai/$id" params={{ id: lesson.id }} search={{ mode: "view" }}>
-                          <Eye className="size-4" />
-                        </Link>
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        </section>
-      </div>
+      <EmptyState
+        title="Không tìm thấy sổ đầu bài"
+        description="Sổ đầu bài không tồn tại hoặc bạn không có quyền xem."
+        action={
+          <Button asChild variant="outline">
+            <Link to="/so-dau-bai">Về danh sách</Link>
+          </Button>
+        }
+      />
     );
   }
-
-  if (!book) {
+  const xemDuoc =
+    can("sodaubai.xem.toantruong") ||
+    app.lopGiangDay.has(lop.maLop) ||
+    app.lopChuNhiem?.maLop === lop.maLop;
+  if (!xemDuoc)
     return (
-      <div>
-        <PageHeader
-          title="Chi tiết Sổ đầu bài"
-          crumbs={[{ label: "Quản lý Sổ đầu bài", to: "/so-dau-bai" }, { label: "Chi tiết" }]}
-        />
-        <EmptyState
-          title="Không tìm thấy bản ghi"
-          description="Bản ghi Sổ đầu bài không tồn tại hoặc ngoài phạm vi truy cập của bạn."
-        />
-      </div>
+      <EmptyState
+        title="Không có quyền xem"
+        description="Bạn chỉ xem được sổ đầu bài của lớp được phân công."
+      />
     );
-  }
 
-  const locked = book.status === "da_khoa";
-  const confirmedGvbm = !!book.gvbmConfirm;
-  const isOwnLesson = book.teacherId === user?.teacherId;
-  const editable =
-    mode === "edit" &&
-    can("book.edit") &&
-    !locked &&
-    !confirmedGvbm &&
-    isOwnLesson;
+  const today = todayISO();
+  const now = new Date();
+  const laGVCN = lop.maGiaoVien === me.gv.maGiaoVien && can("sotuan.xacnhan");
+  const laGV = can("tietday.capnhat");
+  const gvcn = ix.gv.get(lop.maGiaoVien);
+  const nam = ix.nam.get(lop.maNamHoc)!;
 
-  const missing: string[] = [];
-  if (absentCount === "") missing.push("Số học sinh vắng");
-  if (score === "") missing.push("Điểm tiết học");
-  if (!rank) missing.push("Xếp loại");
-  if (!comment.trim()) missing.push("Nhận xét tiết học");
-
-
-  const saveDraft = () => {
-    updateBook(
-      book.id,
-      {
-        absentCount: absentCount === "" ? null : Number(absentCount),
-        comment,
-        score: score === "" ? null : Number(score),
-        rank: (rank || null) as typeof book.rank,
-      },
-      "Cập nhật thông tin tiết dạy",
-      "da_cap_nhat",
-    );
-    toast.success("Đã lưu thông tin tiết dạy");
+  const macDinh =
+    dsTuan.find((x) => x.tuan.maTuanHoc === tuanParam) ??
+    dsTuan.find((x) => x.tuan.ngayBatDau <= today && today <= addDays(x.tuan.ngayBatDau, 6)) ??
+    [...dsTuan].reverse().find((x) => x.tuan.ngayBatDau <= today) ??
+    dsTuan[0];
+  if (!macDinh) return <EmptyState title="Sổ chưa có tuần học" />;
+  const idx = dsTuan.indexOf(macDinh);
+  const { st, tuan } = macDinh;
+  const chonTuan = (i: number) => {
+    const x = dsTuan[i];
+    if (x)
+      navigate({
+        to: "/so-dau-bai/$id",
+        params: { id },
+        search: { tuan: x.tuan.maTuanHoc },
+        replace: true,
+      });
   };
 
-  const confirmLesson = () => {
-    const now = new Date().toLocaleString("vi-VN", { hour12: false });
-    updateBook(
-      book.id,
-      {
-        absentCount: absentCount === "" ? null : Number(absentCount),
-        comment,
-        score: score === "" ? null : Number(score),
-        rank: (rank || null) as typeof book.rank,
-        gvbmConfirm: { by: user?.fullName ?? "", at: now },
-      },
-      "Xác nhận GVBM",
-      "xac_nhan_gvbm",
-    );
-    toast.success("Đã xác nhận tiết học");
-  };
+  // Thống kê toàn sổ
+  const all = [...tietTheoTuan.values()].flat();
+  const daDienRa = all.filter((t) => ketThucTiet(t.ngayDay, t.tiet) <= now);
+  const daXN = all.filter((t) => t.trangThai === "GVBM đã xác nhận").length;
+  const tuanHet = dsTuan.filter((x) => x.tuan.ngayKetThuc < today);
+  const tuanXN = dsTuan.filter((x) => x.st.trangThai === "GVCN đã xác nhận").length;
+  const choSua = all.filter((t) => t.trangThai === "Chờ chỉnh sửa").length;
+  const deNghi = all.filter((t) => t.coDeNghiChinhSua).length;
+  const pv = (phamVi[so.maSoDauBai] ?? [])
+    .map((m) => ix.tuan.get(ix.soTuan.get(m)!.maTuanHoc)!.soTuan)
+    .sort((a, b) => a - b);
 
-  const systemInfo = (
-    <dl className="grid gap-3 text-sm sm:grid-cols-3">
-      <div><dt className="text-muted-foreground">Ngày</dt><dd className="font-medium">{book.date}</dd></div>
-      <div><dt className="text-muted-foreground">Thứ</dt><dd className="font-medium">{book.weekday}</dd></div>
-      <div><dt className="text-muted-foreground">Tiết</dt><dd className="font-medium">Tiết {book.period}</dd></div>
-      <div><dt className="text-muted-foreground">Lớp</dt><dd className="font-medium">{book.className}</dd></div>
-      <div><dt className="text-muted-foreground">Môn</dt><dd className="font-medium">{book.subject}</dd></div>
-      <div><dt className="text-muted-foreground">Giáo viên dạy</dt><dd className="font-medium">{book.teacher}</dd></div>
-      <div><dt className="text-muted-foreground">Tiết PPCT</dt><dd className="font-medium">Tiết {book.ppctNo}</dd></div>
-      <div className="sm:col-span-3"><dt className="text-muted-foreground">Nội dung bài dạy từ PPCT</dt><dd className="mt-1 rounded-md border border-info/30 bg-info/5 px-3 py-2">{book.plannedContent}</dd></div>
-      <div><dt className="text-muted-foreground">Năm học</dt><dd className="font-medium">{book.year}</dd></div>
-      <div><dt className="text-muted-foreground">Học kỳ</dt><dd className="font-medium">{book.semester}</dd></div>
-    </dl>
+  // Tiết của tuần đang xem
+  let tiets = (tietTheoTuan.get(st.maSoDauBaiTuan) ?? []).sort(
+    (a, b) => a.ngayDay.localeCompare(b.ngayDay) || a.tiet - b.tiet,
   );
-
-  const updateForm = (
-    <div className="space-y-4">
-      <div className="space-y-1.5">
-        <Label>Số học sinh vắng</Label>
-        <Input
-          type="number"
-          min={0}
-          value={absentCount}
-          disabled={!editable}
-          onChange={(e) => setAbsentCount(e.target.value)}
-          placeholder="Nhập số học sinh vắng"
-        />
-      </div>
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="space-y-1.5">
-          <Label>Điểm tiết học</Label>
-          <Input
-            type="number"
-            min={0}
-            max={10}
-            step={0.5}
-            value={score}
-            disabled={!editable}
-            onChange={(e) => setScore(e.target.value)}
-            placeholder="0 - 10"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label>Xếp loại tiết dạy</Label>
-          <Select value={rank} onValueChange={(v) => setRank(v)} disabled={!editable}>
-            <SelectTrigger><SelectValue placeholder="Chọn xếp loại" /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="A">Tốt</SelectItem>
-              <SelectItem value="B">Khá</SelectItem>
-              <SelectItem value="C">Trung bình</SelectItem>
-              <SelectItem value="D">Yếu</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
-      <div className="space-y-1.5">
-        <Label>Nhận xét tiết dạy</Label>
-        <Textarea
-          rows={4}
-          maxLength={500}
-          value={comment}
-          disabled={!editable}
-          onChange={(e) => setComment(e.target.value)}
-          placeholder="Nhập nhận xét tiết dạy"
-        />
-      </div>
-      {editable && (
-        <>
-          {missing.length > 0 && (
-            <p className="text-xs text-destructive">
-              Còn thiếu: {missing.join(", ")}. Vui lòng hoàn thiện trước khi xác nhận.
-            </p>
-          )}
-          <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-4">
-            <Button asChild variant="outline">
-              <Link to="/so-dau-bai">Hủy</Link>
-            </Button>
-            <Button variant="outline" onClick={saveDraft}>
-              <Save className="size-4" />Lưu
-            </Button>
-            <Button onClick={() => setConfirmGvbm(true)} disabled={missing.length > 0}>
-              <CheckCircle2 className="size-4" />Xác nhận tiết học
-            </Button>
-          </div>
-        </>
-      )}
-    </div>
+  if (cuaToi) tiets = tiets.filter((t) => t.maGiaoVien === me.gv.maGiaoVien);
+  const ngays = Array.from({ length: 5 }, (_, i) => addDays(tuan.ngayBatDau, i)).filter(
+    (d) => d <= tuan.ngayKetThuc && thuCua(d) <= 6,
   );
+  const nghi = new Map(db.ngayNghi.map((n) => [n.ngayNghi, n.lyDo]));
 
-  if (mode === "edit") {
-    return (
-      <div className="space-y-5">
-        <PageHeader
-          title="Thông tin tiết dạy"
-          description={`${book.className} · Tiết ${book.period} · ${book.subject} · ${book.weekday}, ${book.date} · Giáo viên dạy: ${book.teacher}`}
-          crumbs={[
-            { label: "Quản lý Sổ đầu bài", to: "/so-dau-bai" },
-            { label: "Cập nhật tiết dạy" },
-          ]}
-          actions={
-            <Button asChild variant="outline">
-              <Link to="/so-dau-bai">Hủy</Link>
-            </Button>
-          }
-        />
+  // Điều kiện xác nhận tuần (HĐ7)
+  const tietTuan = tietTheoTuan.get(st.maSoDauBaiTuan) ?? [];
+  const dk = [
+    {
+      ok: tietTuan.every((t) => ketThucTiet(t.ngayDay, t.tiet) <= now),
+      label: "Tiết cuối cùng của tuần đã kết thúc",
+    },
+    {
+      ok: tietTuan.every((t) => t.trangThai === "GVBM đã xác nhận"),
+      label: `Tất cả tiết đã được GVBM xác nhận (${tietTuan.filter((t) => t.trangThai === "GVBM đã xác nhận").length}/${tietTuan.length})`,
+    },
+    {
+      ok: !tietTuan.some((t) => t.coDeNghiChinhSua),
+      label: "Không còn đề nghị chỉnh sửa chưa xử lý",
+    },
+    {
+      ok: so.trangThai !== "BGH đã xác nhận" && so.trangThai !== "Đã khóa",
+      label: "Sổ chưa được BGH xác nhận hoặc khóa",
+    },
+  ];
 
-        {locked && (
-          <div className="flex items-center gap-2 rounded-xl border border-navy/25 bg-navy/5 p-4 text-sm">
-            <Lock className="size-4 text-navy" />
-            Sổ đầu bài đã khóa, không thể chỉnh sửa.
-          </div>
-        )}
-
-        <section className="rounded-xl border border-border bg-card p-4 shadow-card sm:p-6">
-          <div className="space-y-6">
-            {systemInfo}
-            <div className="border-t border-border pt-5">
-              {updateForm}
-            </div>
-          </div>
-        </section>
-
-        <ActionDialog
-          open={confirmGvbm}
-          onOpenChange={setConfirmGvbm}
-          title="Xác nhận tiết học"
-          description="Sau khi xác nhận, GVBM không thể chỉnh sửa trực tiếp thông tin tiết học."
-          confirmLabel="Xác nhận GVBM"
-          onConfirm={confirmLesson}
-        />
-      </div>
-    );
-  }
+  const tietMo = moTiet ? (all.find((t) => t.maTietDay === moTiet) ?? null) : null;
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title={`Chi tiết Sổ đầu bài · ${book.className} · Tiết ${book.period} · ${book.subject}`}
-        description={`${book.weekday}, ${book.date} · Giáo viên dạy: ${book.teacher}`}
-        crumbs={[{ label: "Quản lý Sổ đầu bài", to: "/so-dau-bai" }, { label: book.code }]}
-      />
+      {/* Đầu trang */}
+      <div className="space-y-3">
+        <Link
+          to="/so-dau-bai"
+          className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-primary"
+        >
+          <ArrowLeft className="size-4" />
+          Danh sách sổ đầu bài
+        </Link>
+        <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-card lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex items-start gap-4">
+            <div className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl bg-navy text-navy-foreground">
+              <span className="text-[10px] uppercase opacity-70">Lớp</span>
+              <span className="text-lg font-bold leading-none">{lop.tenLop}</span>
+            </div>
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h1 className="text-xl font-semibold tracking-tight">
+                  Sổ đầu bài lớp {lop.tenLop}
+                </h1>
+                <SoBadge status={so.trangThai} />
+              </div>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Năm học {nam.tenNamHoc} · {ix.khoi.get(lop.maKhoi)?.tenKhoi} · GVCN:{" "}
+                <span className="text-foreground">{gvcn?.tenGiaoVien}</span>
+              </p>
+              {so.thoiDiemXacNhanBGH && (
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  BGH xác nhận lúc {fmtDateTime(so.thoiDiemXacNhanBGH)} –{" "}
+                  {ix.gvByTk.get(so.maTaiKhoan ?? "")?.tenGiaoVien}
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {can("sodaubai.tuchoi") && so.trangThai !== "Đã khóa" && (
+              <Button variant="outline" onClick={() => setTraLai("tuchoi")}>
+                <Undo2 className="size-4" />
+                Từ chối sổ
+              </Button>
+            )}
+            {can("sodaubai.xacnhan") &&
+              (so.trangThai === "Đang thực hiện" || so.trangThai === "Đã mở khóa") && (
+                <Button onClick={() => setXacNhanNam(true)}>
+                  <ShieldCheck className="size-4" />
+                  Xác nhận sổ năm học
+                </Button>
+              )}
+            {can("sodaubai.khoa") && so.trangThai === "BGH đã xác nhận" && (
+              <Button onClick={() => setKhoa(true)}>
+                <Lock className="size-4" />
+                Khóa sổ
+              </Button>
+            )}
+            {can("sodaubai.mokhoa") && so.trangThai === "Đã khóa" && (
+              <Button
+                variant={role === "QTV" ? "outline" : "default"}
+                onClick={() => setTraLai("mokhoa")}
+              >
+                <LockOpen className="size-4" />
+                {role === "QTV" ? "Mở khóa khẩn cấp" : "Mở khóa sổ"}
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
 
-      {locked && (
-        <div className="flex items-center gap-2 rounded-xl border border-navy/25 bg-navy/5 p-4 text-sm">
-          <Lock className="size-4 text-navy" />
-          Sổ đầu bài đã khóa, không thể chỉnh sửa.
-          {book.lockedBy && <span className="text-muted-foreground">(Khóa bởi {book.lockedBy.by} · {book.lockedBy.at})</span>}
+      {(so.trangThai === "Yêu cầu chỉnh sửa" || so.trangThai === "Đã mở khóa") && so.lyDo && (
+        <div
+          className={cn(
+            "flex gap-3 rounded-xl border p-4 text-sm",
+            so.trangThai === "Đã mở khóa"
+              ? "border-warning/40 bg-warning/10"
+              : "border-destructive/30 bg-destructive/5",
+          )}
+        >
+          <AlertTriangle
+            className={cn(
+              "mt-0.5 size-5 shrink-0",
+              so.trangThai === "Đã mở khóa" ? "text-warning-foreground" : "text-destructive",
+            )}
+          />
+          <div>
+            <p className="font-medium">
+              {so.trangThai === "Đã mở khóa"
+                ? "Sổ đang được mở khóa để chỉnh sửa"
+                : "Ban Giám hiệu yêu cầu chỉnh sửa"}
+            </p>
+            <p className="text-muted-foreground">{so.lyDo}</p>
+            {pv.length > 0 && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                Phạm vi: tuần {pv.join(", ")}. GVBM sửa và xác nhận lại các tiết "Chờ chỉnh sửa",
+                GVCN xác nhận lại các tuần này.
+              </p>
+            )}
+          </div>
         </div>
       )}
 
-      <section className="rounded-xl border border-border bg-card p-4 shadow-card sm:p-6">
-        <div className="mb-4 flex items-center gap-2">
-          <Cpu className="size-4 text-primary" />
-          <h2 className="text-base font-semibold">Thông tin tiết dạy</h2>
+      {/* Số liệu */}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat
+          label="Tiết đã xác nhận"
+          value={`${daXN}/${daDienRa.length}`}
+          hint="trên số tiết đã diễn ra"
+          progress={daDienRa.length ? (daXN / daDienRa.length) * 100 : 0}
+        />
+        <Stat
+          label="Tuần GVCN đã xác nhận"
+          value={`${tuanXN}/${tuanHet.length}`}
+          hint="trên số tuần đã kết thúc"
+          progress={tuanHet.length ? (tuanXN / tuanHet.length) * 100 : 0}
+        />
+        <Stat
+          label="Tiết chờ chỉnh sửa"
+          value={String(choSua)}
+          hint="GVBM cần sửa và xác nhận lại"
+          tone={choSua ? "warning" : undefined}
+        />
+        <Stat
+          label="Đề nghị chỉnh sửa"
+          value={String(deNghi)}
+          hint="chờ GVCN xử lý"
+          tone={deNghi ? "info" : undefined}
+        />
+      </div>
+
+      {/* Chọn tuần */}
+      <div className="rounded-xl border border-border bg-card shadow-card">
+        <div className="flex items-center gap-2 border-b border-border p-3">
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-8"
+            disabled={idx <= 0}
+            onClick={() => chonTuan(idx - 1)}
+            aria-label="Tuần trước"
+          >
+            <ChevronLeft className="size-4" />
+          </Button>
+          <div className="flex flex-1 gap-1 overflow-x-auto py-1">
+            {dsTuan.map((x, i) => {
+              const ts = tietTheoTuan.get(x.st.maSoDauBaiTuan) ?? [];
+              const chua = x.tuan.ngayBatDau > today;
+              const canSua = ts.some((t) => t.trangThai === "Chờ chỉnh sửa" || t.coDeNghiChinhSua);
+              const tone =
+                x.st.trangThai === "GVCN đã xác nhận"
+                  ? "bg-success/15 text-success border-success/30"
+                  : canSua
+                    ? "bg-warning/20 text-warning-foreground border-warning/40"
+                    : chua
+                      ? "bg-muted/40 text-muted-foreground border-transparent"
+                      : "bg-card border-border";
+              const hienTai = x.tuan.ngayBatDau <= today && today <= addDays(x.tuan.ngayBatDau, 6);
+              return (
+                <button
+                  key={x.st.maSoDauBaiTuan}
+                  onClick={() => chonTuan(i)}
+                  title={`Tuần ${x.tuan.soTuan}: ${fmtDate(x.tuan.ngayBatDau)} – ${fmtDate(x.tuan.ngayKetThuc)}`}
+                  className={cn(
+                    "relative min-w-11 shrink-0 rounded-md border px-2 py-1 text-xs font-semibold tabular-nums transition",
+                    tone,
+                    i === idx && "ring-2 ring-primary ring-offset-1",
+                  )}
+                >
+                  {x.tuan.soTuan}
+                  {hienTai && (
+                    <span className="absolute -top-1 right-0.5 size-1.5 rounded-full bg-primary" />
+                  )}
+                </button>
+              );
+            })}
+          </div>
+          <Button
+            variant="outline"
+            size="icon"
+            className="size-8"
+            disabled={idx >= dsTuan.length - 1}
+            onClick={() => chonTuan(idx + 1)}
+            aria-label="Tuần sau"
+          >
+            <ChevronRight className="size-4" />
+          </Button>
         </div>
-        <div className="space-y-6">
-          {systemInfo}
-          <div className="border-t border-border pt-5">
-            {updateForm}
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-[11px] text-muted-foreground">
+          <Legend className="bg-success/30" label="GVCN đã xác nhận" />
+          <Legend className="bg-warning/40" label="Có tiết cần chỉnh sửa / đề nghị" />
+          <Legend className="border border-border bg-card" label="Chưa xác nhận" />
+          <Legend className="bg-muted" label="Chưa diễn ra" />
+          <span className="flex items-center gap-1.5">
+            <span className="size-1.5 rounded-full bg-primary" />
+            Tuần hiện tại
+          </span>
+        </div>
+      </div>
+
+      {/* Sổ tuần */}
+      <div className="rounded-xl border border-border bg-card shadow-card">
+        <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-start lg:justify-between">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-lg font-semibold">Tuần {tuan.soTuan}</h2>
+              <span className="text-sm text-muted-foreground">
+                {fmtDate(tuan.ngayBatDau)} – {fmtDate(tuan.ngayKetThuc)}
+              </span>
+              <TuanBadge status={st.trangThai} />
+            </div>
+            {st.thoiDiemXacNhanGVCN && (
+              <p className="mt-1 text-xs text-muted-foreground">
+                GVCN xác nhận lúc {fmtDateTime(st.thoiDiemXacNhanGVCN)}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            {laGV && (
+              <label className="flex items-center gap-2 text-sm">
+                <Switch checked={cuaToi} onCheckedChange={setCuaToi} />
+                Chỉ tiết của tôi
+              </label>
+            )}
+            {laGVCN && st.trangThai === "Chưa xác nhận" && (
+              <Button
+                disabled={!dk.every((x) => x.ok)}
+                onClick={() => {
+                  const r = app.xacNhanTuan(st.maSoDauBaiTuan);
+                  (r.ok ? toast.success : toast.error)(r.message);
+                }}
+              >
+                <CheckCheck className="size-4" />
+                Xác nhận tuần
+              </Button>
+            )}
           </div>
         </div>
-      </section>
+        {laGVCN && st.trangThai === "Chưa xác nhận" && (
+          <div className="grid gap-1.5 border-b border-border bg-surface px-4 py-3 text-xs sm:grid-cols-2">
+            {dk.map((x) => (
+              <span
+                key={x.label}
+                className={cn(
+                  "flex items-center gap-1.5",
+                  x.ok ? "text-success" : "text-muted-foreground",
+                )}
+              >
+                {x.ok ? (
+                  <Check className="size-3.5" />
+                ) : (
+                  <X className="size-3.5 text-destructive" />
+                )}
+                {x.label}
+              </span>
+            ))}
+          </div>
+        )}
+
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1080px] text-sm">
+            <thead className="bg-muted/50 text-xs text-muted-foreground">
+              <tr className="text-left">
+                <th className="w-14 px-3 py-2 font-medium">Tiết</th>
+                <th className="px-3 py-2 font-medium">Môn – Giáo viên</th>
+                <th className="w-[26%] px-3 py-2 font-medium">Nội dung bài dạy (PPCT)</th>
+                <th className="w-20 px-3 py-2 text-center font-medium">Vắng P/K</th>
+                <th className="px-3 py-2 font-medium">Nhận xét</th>
+                <th className="w-16 px-3 py-2 text-center font-medium">Điểm</th>
+                <th className="w-24 px-3 py-2 font-medium">Xếp loại</th>
+                <th className="w-40 px-3 py-2 font-medium">Trạng thái</th>
+                <th className="w-32 px-3 py-2 text-right font-medium">Thao tác</th>
+              </tr>
+            </thead>
+            <tbody>
+              {ngays.map((ngay) => {
+                const rows = tiets.filter((t) => t.ngayDay === ngay);
+                return (
+                  <FragmentDay
+                    key={ngay}
+                    ngay={ngay}
+                    lyDoNghi={nghi.get(ngay)}
+                    homNay={ngay === today}
+                  >
+                    {rows.map((t) => (
+                      <TietRow
+                        key={t.maTietDay}
+                        t={t}
+                        laCuaToi={t.maGiaoVien === me.gv.maGiaoVien}
+                        laGVCN={laGVCN}
+                        onMo={() => setMoTiet(t.maTietDay)}
+                        onHanhDong={(kieu) => setHanhDong({ kieu, tiet: t })}
+                        coTheSua={app.kiemTraCapNhatTiet(t).ok}
+                        soChoPhep={
+                          so.trangThai === "Đang thực hiện" ||
+                          so.trangThai === "Yêu cầu chỉnh sửa" ||
+                          (so.trangThai === "Đã mở khóa" &&
+                            (phamVi[so.maSoDauBai] ?? []).includes(st.maSoDauBaiTuan))
+                        }
+                      />
+                    ))}
+                    {rows.length === 0 && !nghi.get(ngay) && (
+                      <tr>
+                        <td
+                          colSpan={9}
+                          className="px-3 py-3 text-center text-xs text-muted-foreground"
+                        >
+                          {cuaToi ? "Không có tiết của bạn" : "Không có tiết dạy"}
+                        </td>
+                      </tr>
+                    )}
+                  </FragmentDay>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <TietDialog tiet={tietMo} onClose={() => setMoTiet(null)} />
+
+      <ReasonDialog
+        open={hanhDong?.kieu === "denghi"}
+        onOpenChange={(v) => !v && setHanhDong(null)}
+        title="Đề nghị chỉnh sửa tiết dạy"
+        description={
+          hanhDong &&
+          `${hanhDong.tiet.mon.tenMonHoc} lớp ${hanhDong.tiet.lop.tenLop}, ${THU_LABEL[hanhDong.tiet.thu]} ${fmtDate(hanhDong.tiet.ngayDay)} – tiết ${hanhDong.tiet.tiet}. Đề nghị được gửi tới GVCN của lớp.`
+        }
+        label="Lý do đề nghị"
+        confirmLabel="Gửi đề nghị"
+        onConfirm={(l) => {
+          const r = app.deNghiChinhSua(hanhDong!.tiet.maTietDay, l);
+          (r.ok ? toast.success : toast.error)(r.message);
+          return r.ok;
+        }}
+      />
+      <ReasonDialog
+        open={hanhDong?.kieu === "chophep"}
+        onOpenChange={(v) => !v && setHanhDong(null)}
+        title="Cho phép chỉnh sửa tiết dạy"
+        description={
+          hanhDong &&
+          `${hanhDong.tiet.mon.tenMonHoc} – ${hanhDong.tiet.gv?.tenGiaoVien}, ${fmtDate(hanhDong.tiet.ngayDay)} tiết ${hanhDong.tiet.tiet}. Tiết chuyển sang "Chờ chỉnh sửa"; nếu tuần đã xác nhận sẽ chuyển về "Chưa xác nhận".`
+        }
+        defaultValue={hanhDong?.tiet.coDeNghiChinhSua ? (hanhDong.tiet.lyDoDeNghiSua ?? "") : ""}
+        confirmLabel="Cho phép chỉnh sửa"
+        onConfirm={(l) => {
+          const r = app.choPhepChinhSua(hanhDong!.tiet.maTietDay, l);
+          (r.ok ? toast.success : toast.error)(r.message);
+          return r.ok;
+        }}
+      />
+      <ReasonDialog
+        open={hanhDong?.kieu === "khongchapnhan"}
+        onOpenChange={(v) => !v && setHanhDong(null)}
+        title="Không chấp nhận đề nghị chỉnh sửa"
+        description={
+          hanhDong && (
+            <span>
+              Đề nghị của {hanhDong.tiet.gv?.tenGiaoVien}: <i>"{hanhDong.tiet.lyDoDeNghiSua}"</i>.
+              Tiết giữ trạng thái "GVBM đã xác nhận".
+            </span>
+          )
+        }
+        label="Lý do không chấp nhận"
+        confirmLabel="Không chấp nhận"
+        destructive
+        onConfirm={(l) => {
+          const r = app.khongChapNhan(hanhDong!.tiet.maTietDay, l);
+          (r.ok ? toast.success : toast.error)(r.message);
+          return r.ok;
+        }}
+      />
+
+      {traLai && (
+        <TraLaiDialog
+          so={so}
+          kieu={traLai}
+          open={!!traLai}
+          onOpenChange={(v) => !v && setTraLai(null)}
+          tuanMacDinh={tuan.maTuanHoc}
+        />
+      )}
+
+      <AlertDialog open={xacNhanNam} onOpenChange={setXacNhanNam}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Xác nhận sổ đầu bài năm học</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2">
+                <p>
+                  Sau khi xác nhận, GVBM và GVCN không thể đề nghị hoặc cho phép chỉnh sửa. Điều
+                  kiện:
+                </p>
+                <ul className="space-y-1 text-sm">
+                  <Cond
+                    ok={today > nam.ngayKetThuc}
+                    label={`Năm học đã kết thúc (${fmtDate(nam.ngayKetThuc)})`}
+                  />
+                  <Cond
+                    ok={tuanXN === dsTuan.length}
+                    label={`Tất cả tuần đã được GVCN xác nhận (${tuanXN}/${dsTuan.length})`}
+                  />
+                  <Cond
+                    ok={so.trangThai === "Đang thực hiện" || so.trangThai === "Đã mở khóa"}
+                    label={'Sổ ở trạng thái "Đang thực hiện" hoặc "Đã mở khóa"'}
+                  />
+                </ul>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const r = app.xacNhanSoNamHoc(so.maSoDauBai);
+                (r.ok ? toast.success : toast.error)(r.message);
+              }}
+            >
+              Xác nhận sổ
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={khoa} onOpenChange={setKhoa}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Khóa sổ đầu bài lớp {lop.tenLop}?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Sổ chuyển sang "Đã khóa": chặn mọi thao tác chỉnh sửa, đề nghị, cho phép chỉnh sửa và
+              từ chối trên sổ, tuần và tiết dạy. Chỉ cho phép xem và xuất báo cáo.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Hủy</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                const r = app.khoaSo(so.maSoDauBai);
+                (r.ok ? toast.success : toast.error)(r.message);
+              }}
+            >
+              Khóa sổ
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
+  );
+}
+
+function Cond({ ok, label }: { ok: boolean; label: string }) {
+  return (
+    <li className={cn("flex items-center gap-1.5", ok ? "text-success" : "text-destructive")}>
+      {ok ? <Check className="size-4" /> : <X className="size-4" />}
+      {label}
+    </li>
+  );
+}
+
+function Legend({ className, label }: { className: string; label: string }) {
+  return (
+    <span className="flex items-center gap-1.5">
+      <span className={cn("size-2.5 rounded-sm", className)} />
+      {label}
+    </span>
+  );
+}
+
+function Stat({
+  label,
+  value,
+  hint,
+  progress,
+  tone,
+}: {
+  label: string;
+  value: string;
+  hint: string;
+  progress?: number;
+  tone?: "warning" | "info" | undefined;
+}) {
+  return (
+    <div
+      className={cn(
+        "rounded-xl border border-border bg-card p-4 shadow-card",
+        tone === "warning" && "border-warning/40",
+        tone === "info" && "border-info/30",
+      )}
+    >
+      <p className="text-xs text-muted-foreground">{label}</p>
+      <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
+      {progress !== undefined ? <Progress value={progress} className="mt-2 h-1.5" /> : null}
+      <p className="mt-1.5 text-[11px] text-muted-foreground">{hint}</p>
+    </div>
+  );
+}
+
+function FragmentDay({
+  ngay,
+  lyDoNghi,
+  homNay,
+  children,
+}: {
+  ngay: string;
+  lyDoNghi?: string | undefined;
+  homNay: boolean;
+  children: React.ReactNode;
+}) {
+  return (
+    <>
+      <tr className={cn("border-t border-border", homNay ? "bg-primary/5" : "bg-surface")}>
+        <td colSpan={9} className="px-3 py-1.5 text-xs font-semibold text-foreground">
+          {THU_LABEL[thuCua(ngay)]}, {fmtDate(ngay)}
+          {homNay && (
+            <span className="ml-2 rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
+              Hôm nay
+            </span>
+          )}
+          {lyDoNghi && (
+            <span className="ml-2 inline-flex items-center gap-1 font-normal text-muted-foreground">
+              <CalendarOff className="size-3.5" />
+              Nghỉ: {lyDoNghi}
+            </span>
+          )}
+        </td>
+      </tr>
+      {children}
+    </>
+  );
+}
+
+function TietRow({
+  t,
+  laCuaToi,
+  laGVCN,
+  coTheSua,
+  soChoPhep,
+  onMo,
+  onHanhDong,
+}: {
+  t: TietView;
+  laCuaToi: boolean;
+  laGVCN: boolean;
+  coTheSua: boolean;
+  soChoPhep: boolean;
+  onMo: () => void;
+  onHanhDong: (k: "denghi" | "chophep" | "khongchapnhan") => void;
+}) {
+  const { can } = useApp();
+  const extra: { label: string; icon: typeof Eye; k: "denghi" | "chophep" | "khongchapnhan" }[] =
+    [];
+  if (
+    laCuaToi &&
+    can("tietday.denghi") &&
+    t.trangThai === "GVBM đã xác nhận" &&
+    !t.coDeNghiChinhSua &&
+    t.so.trangThai !== "BGH đã xác nhận" &&
+    t.so.trangThai !== "Đã khóa"
+  )
+    extra.push({ label: "Đề nghị chỉnh sửa", icon: MessageSquareWarning, k: "denghi" });
+  if (laGVCN && t.trangThai === "GVBM đã xác nhận" && soChoPhep)
+    extra.push({ label: "Cho phép chỉnh sửa", icon: PenLine, k: "chophep" });
+  if (laGVCN && t.coDeNghiChinhSua)
+    extra.push({ label: "Không chấp nhận đề nghị", icon: X, k: "khongchapnhan" });
+
+  return (
+    <tr
+      className={cn(
+        "border-t border-border/70 align-top transition-colors hover:bg-muted/30",
+        laCuaToi && "bg-primary/[0.03]",
+      )}
+    >
+      <td className="px-3 py-2.5 font-semibold tabular-nums text-muted-foreground">{t.tiet}</td>
+      <td className="px-3 py-2.5">
+        <p className="font-medium">{t.mon.tenMonHoc}</p>
+        <p className="text-xs text-muted-foreground">
+          {t.gv?.tenGiaoVien}
+          {laCuaToi && <span className="ml-1 text-primary">(bạn)</span>}
+        </p>
+      </td>
+      <td className="px-3 py-2.5">
+        <span className="mr-1 text-xs font-semibold text-primary">#{t.soThuTuTiet}</span>
+        {t.noiDungBaiDay}
+      </td>
+      <td className="px-3 py-2.5 text-center tabular-nums">
+        {t.soVangCoPhep === null ? "—" : `${t.soVangCoPhep}/${t.soVangKhongPhep ?? 0}`}
+      </td>
+      <td className="px-3 py-2.5 text-muted-foreground">
+        <span className="line-clamp-2">{t.nhanXet ?? "—"}</span>
+      </td>
+      <td className="px-3 py-2.5 text-center tabular-nums">{t.diemTietDay ?? "—"}</td>
+      <td className="px-3 py-2.5">{t.xepLoai ?? "—"}</td>
+      <td className="px-3 py-2.5">
+        <div className="flex flex-col items-start gap-1">
+          <TietBadge status={t.trangThai} />
+          {t.coDeNghiChinhSua && (
+            <Pill tone="info">
+              <MessageSquareWarning className="size-3" />
+              Có đề nghị sửa
+            </Pill>
+          )}
+        </div>
+      </td>
+      <td className="px-3 py-2">
+        <div className="flex items-center justify-end gap-1">
+          {laCuaToi && coTheSua ? (
+            <Button
+              size="sm"
+              variant={t.trangThai === "Chưa ghi" ? "default" : "outline"}
+              className="h-8"
+              onClick={onMo}
+            >
+              <PenLine className="size-3.5" />
+              {t.trangThai === "Chưa ghi" ? "Ghi sổ" : "Sửa"}
+            </Button>
+          ) : (
+            <Button
+              size="icon"
+              variant="ghost"
+              className="size-8"
+              onClick={onMo}
+              title="Xem chi tiết"
+            >
+              <Eye className="size-4" />
+            </Button>
+          )}
+          {extra.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  size="icon"
+                  variant={t.coDeNghiChinhSua && laGVCN ? "secondary" : "ghost"}
+                  className="size-8"
+                  aria-label="Thao tác khác"
+                >
+                  <MoreHorizontal className="size-4" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                {extra.map((e) => (
+                  <DropdownMenuItem key={e.k} onClick={() => onHanhDong(e.k)}>
+                    <e.icon className="size-4" />
+                    {e.label}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
+      </td>
+    </tr>
   );
 }

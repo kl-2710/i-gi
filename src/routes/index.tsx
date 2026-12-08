@@ -1,13 +1,21 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { BookMarked, Eye, EyeOff, Loader2, LogIn } from "lucide-react";
+import {
+  BookMarked,
+  CalendarCheck2,
+  Eye,
+  EyeOff,
+  Loader2,
+  LogIn,
+  ShieldCheck,
+  Sparkles,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useApp } from "@/lib/app-state";
-import { DEMO_LOGINS } from "@/lib/mock-data";
+import { MAT_KHAU_DEMO, MAT_KHAU_MAC_DINH } from "@/lib/db";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -16,95 +24,147 @@ export const Route = createFileRoute("/")({
       {
         name: "description",
         content:
-          "Đăng nhập hệ thống quản lý sổ đầu bài Trường THCS Khương Mai dành cho giáo viên và cán bộ quản lý.",
-      },
-      { property: "og:title", content: "Đăng nhập — Hệ thống quản lý sổ đầu bài" },
-      {
-        property: "og:description",
-        content: "Cổng đăng nhập hệ thống quản lý sổ đầu bài Trường THCS Khương Mai.",
+          "Đăng nhập hệ thống quản lý sổ đầu bài Trường THCS Khương Mai dành cho giáo viên và Ban Giám hiệu.",
       },
     ],
   }),
   component: LoginPage,
 });
 
+const DEMO = [
+  { u: "admin", r: "Quản trị viên", p: MAT_KHAU_DEMO },
+  { u: "hieutruong", r: "Ban Giám hiệu", p: MAT_KHAU_DEMO },
+  { u: "tongphutrach", r: "Tổng phụ trách", p: MAT_KHAU_DEMO },
+  { u: "an.nguyen", r: "Giáo viên bộ môn", p: MAT_KHAU_DEMO },
+  { u: "thu.le", r: "GVCN 7A1 kiêm GVBM", p: MAT_KHAU_DEMO },
+  { u: "huong.dinh", r: "Tài khoản mới (đổi MK lần đầu)", p: MAT_KHAU_MAC_DINH },
+];
+
 function LoginPage() {
-  const { login } = useApp();
+  const { dangNhap, me, sanSang, resetDuLieu } = useApp();
   const navigate = useNavigate();
-  const [username, setUsername] = useState("");
-  const [password, setPassword] = useState("");
+  useEffect(() => {
+    if (sanSang && me) navigate({ to: "/dashboard", replace: true });
+  }, [sanSang, me, navigate]);
+  const [u, setU] = useState("");
+  const [p, setP] = useState("");
   const [show, setShow] = useState(false);
-  const [remember, setRemember] = useState(true);
   const [loading, setLoading] = useState(false);
-  const [usernameError, setUsernameError] = useState(false);
-  const [passwordError, setPasswordError] = useState(false);
+  const [err, setErr] = useState("");
 
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
-    setUsernameError(false);
-    setPasswordError(false);
-    if (!username.trim() || !password.trim()) {
-      setUsernameError(!username.trim());
-      setPasswordError(!password.trim());
+    if (!u.trim() || !p) {
+      setErr("Vui lòng nhập tên đăng nhập và mật khẩu.");
       return;
     }
     setLoading(true);
     setTimeout(() => {
-      const ok = login(username);
+      const r = dangNhap(u, p);
       setLoading(false);
-      if (ok) {
-        toast.success("Đăng nhập thành công");
-        navigate({ to: "/day-hoc/nam-hoc" });
-      } else {
-        setUsernameError(true);
+      if (!r.ok) {
+        setErr(r.message);
+        return;
       }
-    }, 600);
+      if (!r.canDoiMatKhau) toast.success("Đăng nhập thành công");
+      navigate({ to: "/dashboard" });
+    }, 400);
   };
 
   return (
-    <div className="flex min-h-screen flex-col bg-surface">
-      <header className="flex min-h-[72px] items-center bg-navy px-4 py-3 sm:px-8">
-        <div className="flex items-center gap-3">
-          <div className="flex size-10 items-center justify-center rounded-lg bg-white/10">
-            <BookMarked className="size-5 text-navy-foreground" />
+    <div className="grid min-h-screen lg:grid-cols-[1.05fr_1fr]">
+      <aside className="relative hidden overflow-hidden bg-navy p-10 text-navy-foreground lg:flex lg:flex-col lg:justify-between">
+        <div
+          className="pointer-events-none absolute inset-0 opacity-[0.07]"
+          style={{
+            backgroundImage:
+              "linear-gradient(currentColor 1px, transparent 1px), linear-gradient(90deg, currentColor 1px, transparent 1px)",
+            backgroundSize: "32px 32px",
+          }}
+        />
+        <div className="relative flex items-center gap-3">
+          <div className="flex size-11 items-center justify-center rounded-xl bg-white/12 ring-1 ring-white/15">
+            <BookMarked className="size-6" />
           </div>
           <div className="leading-tight">
-            <p className="text-sm font-semibold tracking-tight text-navy-foreground sm:text-base">
-              HỆ THỐNG QUẢN LÝ SỔ ĐẦU BÀI
-            </p>
-            <p className="text-xs text-navy-foreground/75">TRƯỜNG THCS KHƯƠNG MAI</p>
-            <p className="text-[11px] text-navy-foreground/55">
-              Đoàn kết – Trách nhiệm – Sáng tạo – Phát triển
-            </p>
+            <p className="font-semibold tracking-tight">HỆ THỐNG QUẢN LÝ SỔ ĐẦU BÀI</p>
+            <p className="text-sm text-navy-foreground/70">Trường THCS Khương Mai</p>
           </div>
         </div>
-      </header>
+        <div className="relative max-w-lg">
+          <h2 className="text-3xl font-semibold leading-tight tracking-tight">
+            Ghi sổ đầu bài trực tuyến, rõ ràng từng tiết, từng tuần.
+          </h2>
+          <p className="mt-3 text-navy-foreground/75">
+            Tiết dạy được hình thành tự động từ PPCT và thời khóa biểu. Giáo viên ghi và xác nhận
+            tiết dạy, giáo viên chủ nhiệm xác nhận theo tuần, Ban Giám hiệu xác nhận và khóa sổ cuối
+            năm.
+          </p>
+          <ul className="mt-8 space-y-4 text-sm">
+            {[
+              {
+                icon: Sparkles,
+                t: "Tự động hình thành tiết dạy",
+                d: "Đối soát PPCT, TKB, tuần học và ngày nghỉ",
+              },
+              {
+                icon: CalendarCheck2,
+                t: "Xác nhận theo quy trình",
+                d: "GVBM → GVCN theo tuần → Ban Giám hiệu cuối năm",
+              },
+              {
+                icon: ShieldCheck,
+                t: "Kiểm soát và minh bạch",
+                d: "Phân quyền theo vai trò, ghi nhật ký mọi thao tác",
+              },
+            ].map((x) => (
+              <li key={x.t} className="flex gap-3">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/10">
+                  <x.icon className="size-4.5" />
+                </span>
+                <span>
+                  <span className="block font-medium">{x.t}</span>
+                  <span className="text-navy-foreground/65">{x.d}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <p className="relative text-xs text-navy-foreground/55">
+          Ngõ 93 Hoàng Văn Thái, Phương Liệt, Hà Nội · © 2026 Trường THCS Khương Mai
+        </p>
+      </aside>
 
-      <main className="flex flex-1 items-center justify-center px-4 py-10">
-        <div className="w-full max-w-[480px]">
-          <div className="rounded-xl border border-border bg-card p-6 shadow-panel sm:p-8">
-            <div className="flex flex-col items-center text-center">
-              <div className="flex size-12 items-center justify-center rounded-xl bg-primary/10">
-                <BookMarked className="size-6 text-primary" />
-              </div>
-              <h1 className="mt-3 text-xl font-semibold tracking-tight">Đăng nhập</h1>
-              <p className="mt-1 text-sm text-muted-foreground">Hệ thống quản lý sổ đầu bài</p>
-              <p className="text-sm text-muted-foreground">Trường THCS Khương Mai</p>
+      <main className="flex items-center justify-center bg-surface px-4 py-10">
+        <div className="w-full max-w-[440px]">
+          <div className="mb-6 flex items-center gap-3 lg:hidden">
+            <div className="flex size-10 items-center justify-center rounded-lg bg-navy">
+              <BookMarked className="size-5 text-navy-foreground" />
             </div>
-
+            <div className="leading-tight">
+              <p className="text-sm font-semibold">HỆ THỐNG QUẢN LÝ SỔ ĐẦU BÀI</p>
+              <p className="text-xs text-muted-foreground">Trường THCS Khương Mai</p>
+            </div>
+          </div>
+          <div className="rounded-2xl border border-border bg-card p-6 shadow-panel sm:p-8">
+            <h1 className="text-2xl font-semibold tracking-tight">Đăng nhập</h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Sử dụng tài khoản do Quản trị viên nhà trường cấp.
+            </p>
             <form className="mt-6 space-y-4" onSubmit={submit}>
               <div className="space-y-2">
                 <Label htmlFor="username">Tên đăng nhập</Label>
                 <Input
                   id="username"
-                  value={username}
-                  maxLength={64}
-                  onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Nhập tên đăng nhập"
+                  value={u}
+                  maxLength={50}
+                  onChange={(e) => {
+                    setU(e.target.value);
+                    setErr("");
+                  }}
+                  placeholder="vd: an.nguyen"
                   autoComplete="username"
-                  className={usernameError ? "border-destructive focus-visible:ring-destructive" : ""}
                 />
-                {usernameError && <p className="text-xs text-destructive">Thông tin không hợp lệ</p>}
               </div>
               <div className="space-y-2">
                 <Label htmlFor="password">Mật khẩu</Label>
@@ -112,12 +172,14 @@ function LoginPage() {
                   <Input
                     id="password"
                     type={show ? "text" : "password"}
-                    value={password}
-                    maxLength={64}
-                    onChange={(e) => setPassword(e.target.value)}
+                    value={p}
+                    onChange={(e) => {
+                      setP(e.target.value);
+                      setErr("");
+                    }}
                     placeholder="Nhập mật khẩu"
                     autoComplete="current-password"
-                    className={`pr-10 ${passwordError ? "border-destructive focus-visible:ring-destructive" : ""}`}
+                    className="pr-10"
                   />
                   <button
                     type="button"
@@ -128,55 +190,61 @@ function LoginPage() {
                     {show ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
                   </button>
                 </div>
-                {passwordError && <p className="text-xs text-destructive">Thông tin không hợp lệ</p>}
               </div>
-
-              <div className="flex items-center justify-between">
-                <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <Checkbox checked={remember} onCheckedChange={(v) => setRemember(Boolean(v))} />
-                  Ghi nhớ đăng nhập
-                </label>
-                <button
-                  type="button"
-                  className="text-sm text-primary hover:underline"
-                  onClick={() => toast.info("Vui lòng liên hệ quản trị hệ thống để đặt lại mật khẩu.")}
-                >
-                  Quên mật khẩu?
-                </button>
-              </div>
-
-              <Button type="submit" className="w-full" disabled={loading}>
-                {loading ? <Loader2 className="size-4 animate-spin" /> : <LogIn className="size-4" />}
+              {err && (
+                <p className="rounded-md bg-destructive/10 px-3 py-2 text-sm text-destructive">
+                  {err}
+                </p>
+              )}
+              <Button type="submit" className="h-10 w-full" disabled={loading}>
+                {loading ? (
+                  <Loader2 className="size-4 animate-spin" />
+                ) : (
+                  <LogIn className="size-4" />
+                )}
                 Đăng nhập
               </Button>
+              <p className="text-center text-xs text-muted-foreground">
+                Quên mật khẩu? Vui lòng liên hệ Quản trị viên để được đặt lại.
+              </p>
             </form>
+          </div>
 
-            <div className="mt-6 rounded-lg border border-border bg-surface p-3">
-              <p className="text-xs font-medium text-foreground">Tài khoản dùng thử (mật khẩu bất kỳ)</p>
-              <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
-                {DEMO_LOGINS.map((d) => (
-                  <button
-                    key={d.username}
-                    type="button"
-                    onClick={() => {
-                      setUsername(d.username);
-                      setPassword("123456");
-                    }}
-                    className="flex items-center justify-between rounded-md border border-border bg-card px-2.5 py-1.5 text-left text-xs hover:border-primary/50"
-                  >
-                    <span className="font-medium">{d.username}</span>
-                    <span className="text-muted-foreground">{d.role}</span>
-                  </button>
-                ))}
-              </div>
+          <div className="mt-5 rounded-xl border border-dashed border-border bg-card/60 p-4">
+            <p className="text-xs font-medium text-foreground">Tài khoản dùng thử</p>
+            <p className="text-[11px] text-muted-foreground">
+              Bấm để điền sẵn. Mật khẩu: {MAT_KHAU_DEMO}
+            </p>
+            <div className="mt-2 grid gap-1.5 sm:grid-cols-2">
+              {DEMO.map((d) => (
+                <button
+                  key={d.u}
+                  type="button"
+                  onClick={() => {
+                    setU(d.u);
+                    setP(d.p);
+                    setErr("");
+                  }}
+                  className="rounded-md border border-border bg-card px-2.5 py-1.5 text-left text-xs transition-colors hover:border-primary/50 hover:bg-primary/5"
+                >
+                  <span className="block font-medium">{d.u}</span>
+                  <span className="block truncate text-muted-foreground">{d.r}</span>
+                </button>
+              ))}
             </div>
+            <button
+              type="button"
+              className="mt-3 text-[11px] text-muted-foreground underline-offset-2 hover:text-foreground hover:underline"
+              onClick={() => {
+                resetDuLieu();
+                toast.success("Đã khôi phục dữ liệu mẫu ban đầu.");
+              }}
+            >
+              Khôi phục dữ liệu mẫu ban đầu
+            </button>
           </div>
         </div>
       </main>
-
-      <footer className="bg-navy px-4 py-4 text-center text-xs text-navy-foreground/80">
-        © 2026 Trường THCS Khương Mai
-      </footer>
     </div>
   );
 }

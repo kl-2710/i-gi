@@ -1,55 +1,51 @@
+import type { ReactNode } from "react";
+import {
+  CheckCheck,
+  CircleDashed,
+  Clock3,
+  Lock,
+  LockOpen,
+  PenLine,
+  RotateCcw,
+  ShieldCheck,
+  Undo2,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
-import { STATUS_LABEL, type BookStatus } from "@/lib/types";
+import type {
+  TrangThaiSo,
+  TrangThaiSoTuan,
+  TrangThaiTaiKhoan,
+  TrangThaiThoiGian,
+  TrangThaiTietDay,
+} from "@/lib/types";
 
-const TONES: Record<BookStatus, string> = {
-  he_thong_tao: "bg-secondary text-secondary-foreground border-border",
-  chua_hoan_thien: "bg-warning/15 text-warning-foreground border-warning/40",
-  da_cap_nhat: "bg-info/10 text-info border-info/30",
-  xac_nhan_gvbm: "bg-primary/10 text-primary border-primary/30",
-  xac_nhan_gvcn: "bg-primary/15 text-primary border-primary/40",
-  cho_kiem_tra: "bg-warning/15 text-warning-foreground border-warning/40",
-  yeu_cau_chinh_sua: "bg-destructive/10 text-destructive border-destructive/30",
-  da_kiem_tra: "bg-info/12 text-info border-info/30",
-  cho_duyet: "bg-warning/15 text-warning-foreground border-warning/40",
-  da_duyet: "bg-success/12 text-success border-success/30",
-  da_khoa: "bg-navy/10 text-navy border-navy/30",
-  da_luu_tru: "bg-muted text-muted-foreground border-border",
-  da_khoi_phuc: "bg-success/12 text-success border-success/30",
+type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "primary" | "navy";
+
+const TONES: Record<Tone, string> = {
+  neutral: "bg-muted text-muted-foreground border-border",
+  success: "bg-success/12 text-success border-success/30",
+  warning: "bg-warning/15 text-warning-foreground border-warning/40",
+  danger: "bg-destructive/10 text-destructive border-destructive/30",
+  info: "bg-info/10 text-info border-info/30",
+  primary: "bg-primary/10 text-primary border-primary/30",
+  navy: "bg-navy/10 text-navy border-navy/30",
 };
-
-export function StatusBadge({ status, className }: { status: BookStatus; className?: string }) {
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium",
-        TONES[status],
-        className,
-      )}
-    >
-      {STATUS_LABEL[status]}
-    </span>
-  );
-}
 
 export function Pill({
   children,
   tone = "neutral",
+  className,
 }: {
-  children: React.ReactNode;
-  tone?: "neutral" | "success" | "warning" | "danger" | "info";
+  children: ReactNode;
+  tone?: Tone;
+  className?: string | undefined;
 }) {
-  const tones = {
-    neutral: "bg-secondary text-secondary-foreground border-border",
-    success: "bg-success/12 text-success border-success/30",
-    warning: "bg-warning/15 text-warning-foreground border-warning/40",
-    danger: "bg-destructive/10 text-destructive border-destructive/30",
-    info: "bg-info/10 text-info border-info/30",
-  } as const;
   return (
     <span
       className={cn(
         "inline-flex items-center gap-1 whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium",
-        tones[tone],
+        TONES[tone],
+        className,
       )}
     >
       {children}
@@ -57,16 +53,80 @@ export function Pill({
   );
 }
 
-export function LessonStatusBadge({ status }: { status: BookStatus }) {
-  const confirmed = status === "xac_nhan_gvbm" || status === "xac_nhan_gvcn" || status === "xac_nhan_bgh" || status === "da_khoa";
+const TIET: Record<TrangThaiTietDay, { tone: Tone; icon: typeof Clock3 }> = {
+  "Chưa ghi": { tone: "neutral", icon: CircleDashed },
+  "Đã ghi": { tone: "info", icon: PenLine },
+  "GVBM đã xác nhận": { tone: "success", icon: CheckCheck },
+  "Chờ chỉnh sửa": { tone: "warning", icon: RotateCcw },
+};
+
+export function TietBadge({
+  status,
+  className,
+}: {
+  status: TrangThaiTietDay;
+  className?: string | undefined;
+}) {
+  const s = TIET[status];
   return (
-    <span className={cn(
-      "inline-flex items-center whitespace-nowrap rounded-md border px-2 py-0.5 text-xs font-medium",
-      confirmed
-        ? "bg-primary/10 text-primary border-primary/30"
-        : "bg-secondary text-secondary-foreground border-border",
-    )}>
-      {confirmed ? "GVBM đã xác nhận" : "-"}
-    </span>
+    <Pill tone={s.tone} className={className}>
+      <s.icon className="size-3" />
+      {status}
+    </Pill>
   );
 }
+
+const SO: Record<TrangThaiSo, { tone: Tone; icon: typeof Clock3 }> = {
+  "Đang thực hiện": { tone: "info", icon: Clock3 },
+  "Yêu cầu chỉnh sửa": { tone: "danger", icon: Undo2 },
+  "BGH đã xác nhận": { tone: "success", icon: ShieldCheck },
+  "Đã khóa": { tone: "navy", icon: Lock },
+  "Đã mở khóa": { tone: "warning", icon: LockOpen },
+};
+
+export function SoBadge({
+  status,
+  className,
+}: {
+  status: TrangThaiSo;
+  className?: string | undefined;
+}) {
+  const s = SO[status];
+  return (
+    <Pill tone={s.tone} className={className}>
+      <s.icon className="size-3" />
+      {status}
+    </Pill>
+  );
+}
+
+export function TuanBadge({ status }: { status: TrangThaiSoTuan }) {
+  return status === "GVCN đã xác nhận" ? (
+    <Pill tone="success">
+      <CheckCheck className="size-3" />
+      GVCN đã xác nhận
+    </Pill>
+  ) : (
+    <Pill tone="neutral">
+      <CircleDashed className="size-3" />
+      Chưa xác nhận
+    </Pill>
+  );
+}
+
+export function ThoiGianBadge({ status }: { status: TrangThaiThoiGian }) {
+  const tone: Tone =
+    status === "Đang diễn ra" ? "success" : status === "Chưa bắt đầu" ? "info" : "neutral";
+  return <Pill tone={tone}>{status}</Pill>;
+}
+
+export function TaiKhoanBadge({ status }: { status: TrangThaiTaiKhoan }) {
+  return <Pill tone={status === "Hoạt động" ? "success" : "danger"}>{status}</Pill>;
+}
+
+export const TIET_COLOR: Record<TrangThaiTietDay, string> = {
+  "Chưa ghi": "bg-muted-foreground/40",
+  "Đã ghi": "bg-info",
+  "GVBM đã xác nhận": "bg-success",
+  "Chờ chỉnh sửa": "bg-warning",
+};

@@ -14,10 +14,7 @@ interface AccessDeniedDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-export function AccessDeniedDialog({
-  open,
-  onOpenChange,
-}: AccessDeniedDialogProps) {
+export function AccessDeniedDialog({ open, onOpenChange }: AccessDeniedDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
       <AlertDialogContent className="max-w-md">
@@ -26,9 +23,7 @@ export function AccessDeniedDialog({
             <LockKeyhole className="size-6" />
           </div>
 
-          <AlertDialogTitle className="text-center">
-            Không có quyền truy cập
-          </AlertDialogTitle>
+          <AlertDialogTitle className="text-center">Không có quyền truy cập</AlertDialogTitle>
 
           <AlertDialogDescription className="text-center leading-relaxed">
             Bạn không có quyền truy cập chức năng này.
@@ -38,9 +33,7 @@ export function AccessDeniedDialog({
         </AlertDialogHeader>
 
         <AlertDialogFooter>
-          <AlertDialogAction className="w-full sm:w-auto">
-            Đã hiểu
-          </AlertDialogAction>
+          <AlertDialogAction className="w-full sm:w-auto">Đã hiểu</AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
     </AlertDialog>

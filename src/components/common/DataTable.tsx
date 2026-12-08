@@ -3,15 +3,14 @@ import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
-export function TableCard({
-  children,
-  className,
-}: {
-  children: ReactNode;
-  className?: string;
-}) {
+export function TableCard({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("overflow-hidden rounded-xl border border-border bg-card shadow-card", className)}>
+    <div
+      className={cn(
+        "overflow-hidden rounded-xl border border-border bg-card shadow-card",
+        className,
+      )}
+    >
       {children}
     </div>
   );

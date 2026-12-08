@@ -21,7 +21,7 @@ export function PageHeader({
   actions?: ReactNode;
   showContext?: boolean;
 }) {
-  const { year, semester } = useApp();
+  const { namHoc, hocKy } = useApp();
   return (
     <div className="mb-6 space-y-3">
       <nav className="flex flex-wrap items-center gap-1 text-xs text-muted-foreground">
@@ -44,11 +44,14 @@ export function PageHeader({
       </nav>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">{title}</h1>
+          <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
+            {title}
+          </h1>
           {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
           {showContext && (
             <p className="mt-1 text-xs text-muted-foreground">
-              Năm học {year} · {semester}
+              Năm học {namHoc.tenNamHoc}
+              {hocKy ? ` · ${hocKy.tenHocKy}` : ""}
             </p>
           )}
         </div>
