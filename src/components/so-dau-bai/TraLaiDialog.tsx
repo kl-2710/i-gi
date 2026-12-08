@@ -70,7 +70,7 @@ export function TraLaiDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl">
+      <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-3xl [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle>
             {kieu === "tuchoi"
@@ -102,10 +102,10 @@ export function TraLaiDialog({
           />
         </div>
 
-        <div className="grid gap-4 md:grid-cols-[220px_1fr]">
+        <div className="grid gap-4 md:grid-cols-[220px_minmax(0,1fr)]">
           <div className="space-y-1.5">
             <Label>Tuần cần chỉnh sửa ({tuan.length})</Label>
-            <ScrollArea className="h-72 rounded-lg border border-border">
+            <ScrollArea className="h-72 rounded-lg border border-border [&_[data-radix-scroll-area-viewport]>div]:!block">
               <ul className="p-1">
                 {tuans.map((st) => {
                   const tu = ix.tuan.get(st.maTuanHoc)!;
@@ -144,7 +144,7 @@ export function TraLaiDialog({
           </div>
           <div className="space-y-1.5">
             <Label>Tiết dạy cần chỉnh sửa ({tiet.length})</Label>
-            <ScrollArea className="h-72 rounded-lg border border-border">
+            <ScrollArea className="h-72 rounded-lg border border-border [&_[data-radix-scroll-area-viewport]>div]:!block">
               {tuan.length === 0 ? (
                 <p className="p-6 text-center text-sm text-muted-foreground">
                   Chọn tuần ở cột bên trái để hiện danh sách tiết.
