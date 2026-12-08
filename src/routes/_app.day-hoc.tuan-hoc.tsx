@@ -64,7 +64,6 @@ function TuanHocPage() {
     <div>
       <PageHeader
         title="Tuần học"
-        description="Hệ thống đề xuất danh sách tuần học theo thời gian học kỳ; Quản trị viên kiểm tra, điều chỉnh và lưu. Tuần học dùng để hình thành sổ tuần."
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Tuần học" }]}
       />
       {!quanLy && <ChiXem>Bạn chỉ được xem. Quản trị viên thiết lập tuần học.</ChiXem>}

@@ -10,13 +10,11 @@ export interface Crumb {
 
 export function PageHeader({
   title,
-  description,
   crumbs = [],
   actions,
   showContext = true,
 }: {
   title: string;
-  description?: string;
   crumbs?: Crumb[];
   actions?: ReactNode;
   showContext?: boolean;
@@ -47,7 +45,6 @@ export function PageHeader({
           <h1 className="text-xl font-semibold tracking-tight text-foreground sm:text-2xl">
             {title}
           </h1>
-          {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
           {showContext && (
             <p className="mt-1 text-xs text-muted-foreground">
               Năm học {namHoc.tenNamHoc}

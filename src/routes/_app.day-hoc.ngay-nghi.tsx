@@ -98,7 +98,6 @@ function NgayNghiPage() {
     <div>
       <PageHeader
         title="Ngày nghỉ"
-        description="Ngày nghỉ lễ, Tết, nghỉ theo quy định áp dụng cho toàn trường. Khi tiết dạy đã được hình thành, hệ thống tự điều chỉnh các tiết ở trạng thái “Chưa ghi” bị ảnh hưởng."
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Ngày nghỉ" }]}
         actions={
           quanLy && (

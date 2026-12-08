@@ -112,7 +112,6 @@ function TaiKhoanPage() {
     <div>
       <PageHeader
         title="Tài khoản"
-        description="Mỗi cán bộ, giáo viên có một tài khoản gắn với hồ sơ giáo viên. Tài khoản mới và tài khoản được đặt lại mật khẩu phải đổi mật khẩu ở lần đăng nhập đầu."
         crumbs={[{ label: "Quản trị hệ thống" }, { label: "Tài khoản" }]}
         actions={
           <Button

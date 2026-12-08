@@ -75,7 +75,6 @@ function PPCTPageInner({ hocKy }: { hocKy: HocKy }) {
     <div>
       <PageHeader
         title="Phân phối chương trình (PPCT)"
-        description="Mỗi khối – môn trong học kỳ có một PPCT: danh sách tiết theo số thứ tự và nội dung bài dạy. Đây là nguồn nội dung bài dạy khi hình thành tiết dạy."
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "PPCT" }]}
         actions={
           quanLy && (

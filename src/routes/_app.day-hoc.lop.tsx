@@ -45,7 +45,6 @@ function LopPage() {
     <div>
       <PageHeader
         title="Khối – Lớp"
-        description="Danh sách lớp theo năm học và khối 6, 7, 8, 9. Mỗi lớp có một giáo viên chủ nhiệm; mỗi giáo viên chủ nhiệm nhiều nhất một lớp trong năm học."
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Khối – Lớp" }]}
         actions={
           quanLy &&

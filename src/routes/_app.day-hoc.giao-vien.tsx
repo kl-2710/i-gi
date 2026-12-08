@@ -54,7 +54,6 @@ function GiaoVienPage() {
     <div>
       <PageHeader
         title="Giáo viên"
-        description="Hồ sơ giáo viên được tạo cùng tài khoản. Môn dạy, lớp dạy và số tiết lấy theo thời khóa biểu đang áp dụng."
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Giáo viên" }]}
       />
       <Section

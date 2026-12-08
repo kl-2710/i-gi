@@ -99,7 +99,6 @@ function TKBPageInner({ hocKy }: { hocKy: HocKy }) {
     <div>
       <PageHeader
         title="Thời khóa biểu"
-        description="TKB có thể có nhiều phiên bản trong học kỳ, mỗi bản áp dụng từ một ngày. Khi nhập bản mới, các tiết “Chưa ghi” từ ngày áp dụng được điều chỉnh theo TKB mới."
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Thời khóa biểu" }]}
         actions={
           quanLy && (

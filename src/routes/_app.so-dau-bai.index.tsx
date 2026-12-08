@@ -66,15 +66,7 @@ function DanhSachSo() {
 
   return (
     <div>
-      <PageHeader
-        title="Sổ đầu bài"
-        description={
-          giaoVien
-            ? "Sổ đầu bài của lớp chủ nhiệm và các lớp bạn được phân công giảng dạy."
-            : `Sổ đầu bài của tất cả các lớp năm học ${namHoc.tenNamHoc}.`
-        }
-        crumbs={[{ label: "Sổ đầu bài" }]}
-      />
+      <PageHeader title="Sổ đầu bài" crumbs={[{ label: "Sổ đầu bài" }]} />
 
       <div className="mb-4 flex flex-col gap-3 rounded-xl border border-border bg-card p-3 shadow-card sm:flex-row sm:items-center">
         <SearchBar value={q} onChange={setQ} placeholder="Tìm lớp hoặc GVCN…" />

@@ -100,7 +100,6 @@ function HinhThanhPageInner({ hocKy }: { hocKy: HocKy }) {
     <div>
       <PageHeader
         title="Hình thành tiết dạy và sổ đầu bài"
-        description="Hệ thống đối soát PPCT với TKB, xác định ngày dạy theo tuần học (bỏ ngày nghỉ), tạo tiết dạy “Chưa ghi”, sổ đầu bài cho từng lớp và sổ tuần cho từng tuần."
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Hình thành tiết dạy" }]}
       />
       {!quanLy && <ChiXem>Bạn chỉ được xem. Ban Giám hiệu thực hiện hình thành tiết dạy.</ChiXem>}

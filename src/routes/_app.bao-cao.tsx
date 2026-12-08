@@ -350,11 +350,7 @@ function BaoCaoPageInner({ hocKy }: { hocKy: HocKy }) {
 
   return (
     <div>
-      <PageHeader
-        title="Báo cáo và thống kê"
-        description="Chọn loại báo cáo và phạm vi dữ liệu, xem trước kết quả rồi xuất ra Excel, PDF hoặc Word. Mỗi lần xuất được lưu vào lịch sử."
-        crumbs={[{ label: "Báo cáo và thống kê" }]}
-      />
+      <PageHeader title="Báo cáo và thống kê" crumbs={[{ label: "Báo cáo và thống kê" }]} />
       <Tabs defaultValue="xem">
         <TabsList className="mb-4">
           <TabsTrigger value="xem">

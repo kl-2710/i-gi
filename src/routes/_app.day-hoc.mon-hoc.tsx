@@ -43,11 +43,7 @@ function MonHocPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Môn học"
-        description="Danh mục môn học dùng cho phân phối chương trình và thời khóa biểu. Số tiết/tuần theo khối lấy từ thời khóa biểu đang áp dụng của học kỳ đang xem."
-        crumbs={[{ label: "Thiết lập dạy học" }, { label: "Môn học" }]}
-      />
+      <PageHeader title="Môn học" crumbs={[{ label: "Thiết lập dạy học" }, { label: "Môn học" }]} />
       <Section
         title={`${db.monHoc.length} môn học`}
         description={

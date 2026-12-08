@@ -36,7 +36,6 @@ function PhanQuyenPage() {
     <div>
       <PageHeader
         title="Phân quyền"
-        description="Mỗi tài khoản có một phân quyền; mỗi phân quyền gồm nhiều quyền. Thay đổi có hiệu lực ngay với mọi tài khoản thuộc phân quyền."
         crumbs={[{ label: "Quản trị hệ thống" }, { label: "Phân quyền" }]}
       />
       {!quanLy && <ChiXem>Bạn chỉ được xem.</ChiXem>}

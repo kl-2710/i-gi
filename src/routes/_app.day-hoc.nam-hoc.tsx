@@ -49,7 +49,6 @@ function NamHocPage() {
     <div>
       <PageHeader
         title="Năm học – Học kỳ"
-        description="Thời gian năm học và học kỳ là căn cứ để thiết lập tuần học, ngày nghỉ, PPCT, TKB và hình thành tiết dạy."
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Năm học – Học kỳ" }]}
         actions={
           quanLy && (

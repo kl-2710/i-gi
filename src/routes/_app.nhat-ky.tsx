@@ -61,7 +61,6 @@ function NhatKyPage() {
     <div>
       <PageHeader
         title="Nhật ký thao tác"
-        description="Mọi thao tác thay đổi dữ liệu đều được ghi lại: ai làm, lúc nào, trên đối tượng nào và nội dung thay đổi."
         crumbs={[{ label: "Quản trị hệ thống" }, { label: "Nhật ký thao tác" }]}
         actions={
           <Button
