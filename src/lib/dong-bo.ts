@@ -154,7 +154,18 @@ const MOI_LEN_DAU = new Set<TenBang>(["nhatKy", "thongBao", "lichSuXuat"]);
 
 export type ThayDoi = Partial<Record<TenBang, { ghi: Record<string, unknown>[]; xoa: string[] }>>;
 
-const giong = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b);
+/** So sánh hai dòng theo từng trường (không phụ thuộc thứ tự thuộc tính; null ≡ thiếu). */
+function giong(a: Record<string, unknown>, b: Record<string, unknown>) {
+  if (a === b) return true;
+  for (const k of new Set([...Object.keys(a), ...Object.keys(b)])) {
+    const x = a[k] ?? null;
+    const y = b[k] ?? null;
+    if (x === y) continue;
+    if (typeof x !== "object" || typeof y !== "object" || JSON.stringify(x) !== JSON.stringify(y))
+      return false;
+  }
+  return true;
+}
 
 /** So sánh hai bản dữ liệu: dòng mới/khác → ghi; dòng mất → xóa. Danh sách giữ nguyên tham chiếu được bỏ qua nhanh. */
 export function soSanh(truoc: Database, sau: Database): ThayDoi {
