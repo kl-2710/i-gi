@@ -29,6 +29,7 @@ export const THU_TU_BANG = [
   "soDauBai",
   "soDauBaiTuan",
   "tietDay",
+  "phamViChinhSua",
 ] as const satisfies readonly (keyof Database)[];
 
 export type TenBang = (typeof THU_TU_BANG)[number];
@@ -55,6 +56,7 @@ export const KHOA: Record<TenBang, string> = {
   soDauBai: "maSoDauBai",
   soDauBaiTuan: "maSoDauBaiTuan",
   tietDay: "maTietDay",
+  phamViChinhSua: "maPhamVi",
 };
 
 /** Tên bảng trong cơ sở dữ liệu (theo PTTKHT mục 3.3, viết thường). */
@@ -79,6 +81,7 @@ export const TEN_BANG_CSDL: Record<TenBang, string> = {
   soDauBai: "so_dau_bai",
   soDauBaiTuan: "so_dau_bai_tuan",
   tietDay: "tiet_day",
+  phamViChinhSua: "pham_vi_chinh_sua",
 };
 
 /** Các cột của từng bảng (tên thuộc tính trong ứng dụng). */
@@ -137,6 +140,7 @@ export const COT: Record<TenBang, string[]> = {
     "maGiaoVien",
     "maSoDauBaiTuan",
   ],
+  phamViChinhSua: ["maPhamVi", "maSoDauBai", "maSoDauBaiTuan"],
 };
 
 /** maTaiKhoan → ma_tai_khoan; maPPCT → ma_ppct; thoiDiemXacNhanBGH → thoi_diem_xac_nhan_bgh. */

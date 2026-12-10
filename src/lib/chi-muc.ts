@@ -116,16 +116,8 @@ export function viewOf(t: TietDay, ix: Idx): TietView {
 
 /**
  * Phạm vi chỉnh sửa của một sổ đang "Yêu cầu chỉnh sửa" hoặc "Đã mở khóa":
- * các sổ tuần chưa được GVCN xác nhận của những tuần đã bắt đầu.
+ * các sổ tuần mà Ban Giám hiệu đã chọn khi trả lại / mở khóa (lưu ở bảng PHAM_VI_CHINH_SUA).
  */
-export function phamViCua(db: Database, maSo: string, homNay: string): string[] {
-  const tuan = new Map(db.tuanHoc.map((t) => [t.maTuanHoc, t]));
-  return db.soDauBaiTuan
-    .filter(
-      (s) =>
-        s.maSoDauBai === maSo &&
-        s.trangThai === "Chưa xác nhận" &&
-        (tuan.get(s.maTuanHoc)?.ngayBatDau ?? "9999") <= homNay,
-    )
-    .map((s) => s.maSoDauBaiTuan);
+export function phamViCua(db: Database, maSo: string): string[] {
+  return db.phamViChinhSua.filter((p) => p.maSoDauBai === maSo).map((p) => p.maSoDauBaiTuan);
 }

@@ -58,6 +58,7 @@ const DB_RONG: Database = {
   tietDay: [],
   soDauBai: [],
   soDauBaiTuan: [],
+  phamViChinhSua: [],
 };
 
 const NAM_HOC_RONG: NamHoc = {
@@ -386,11 +387,10 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const hocKy = ix.hk.get(maHocKy);
 
   const phamVi = useMemo(() => {
-    const homNay = todayISO();
     const out: Record<string, string[]> = {};
     for (const s of db.soDauBai)
       if (s.trangThai === "Yêu cầu chỉnh sửa" || s.trangThai === "Đã mở khóa")
-        out[s.maSoDauBai] = phamViCua(db, s.maSoDauBai, homNay);
+        out[s.maSoDauBai] = phamViCua(db, s.maSoDauBai);
     return out;
   }, [db]);
 
