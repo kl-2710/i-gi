@@ -14,7 +14,7 @@ export interface ThongKeSo {
   daDienRa: number;
   daGhi: number; // Đã ghi + đã xác nhận + chờ chỉnh sửa
   daXacNhan: number;
-  chuaGhiQuaHan: number;
+  chuaGhiQuaHan: number; // ngày dạy đã qua mà chưa ghi
   choChinhSua: number;
   deNghi: number;
   tongTuan: number;
@@ -63,7 +63,8 @@ export function thongKeSo(so: SoDauBai, ix: Ix, now = new Date()): ThongKeSo {
       if (qua) kq.daDienRa++;
       if (t.trangThai !== "Chưa ghi") kq.daGhi++;
       if (t.trangThai === "GVBM đã xác nhận") kq.daXacNhan++;
-      if (t.trangThai === "Chưa ghi" && qua) kq.chuaGhiQuaHan++;
+      // Quá hạn: ngày dạy đã qua mà chưa ghi (giáo viên vẫn được ghi trong ngày dạy).
+      if (t.trangThai === "Chưa ghi" && t.ngayDay < today) kq.chuaGhiQuaHan++;
       if (t.trangThai === "Chờ chỉnh sửa") kq.choChinhSua++;
       if (t.coDeNghiChinhSua) kq.deNghi++;
       if (t.xepLoai) kq.xepLoai[t.xepLoai]++;
