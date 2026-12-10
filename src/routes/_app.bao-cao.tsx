@@ -48,6 +48,7 @@ import type { HocKy } from "@/lib/types";
 import { useApp, type TietView } from "@/lib/app-state";
 import { downloadText, toCSV } from "@/lib/csv";
 import { fmtDate, fmtDateTime, THU_LABEL, todayISO } from "@/lib/date";
+import { lapBang, tietTheoKy, type Bang, type Loai } from "@/lib/bao-cao";
 import { pct, thongKeSo } from "@/lib/thong-ke";
 import { XEP_LOAI, type XepLoai } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -57,7 +58,6 @@ export const Route = createFileRoute("/_app/bao-cao")({
   component: BaoCaoPage,
 });
 
-type Loai = "tonghop" | "tiendo" | "xeploai" | "hoanthien";
 const LOAI: { ma: Loai; ten: string; moTa: string; icon: typeof BookText }[] = [
   {
     ma: "tonghop",
@@ -91,8 +91,6 @@ const MAU_XL: Record<XepLoai, string> = {
   Yếu: "var(--color-destructive)",
 };
 
-type Bang = { tieuDe: string; phamVi: string; head: string[]; rows: (string | number)[][] };
-
 function BaoCaoPage() {
   const { hocKy } = useApp();
   return hocKy ? <BaoCaoPageInner hocKy={hocKy} /> : <ChuaCoHocKy />;
@@ -110,192 +108,29 @@ function BaoCaoPageInner({ hocKy }: { hocKy: HocKy }) {
   const [maLop, setMaLop] = useState(lops[0]?.maLop ?? "");
   const today = todayISO();
 
-  const tietTrongKy = useMemo(() => {
-    const tuanOk = new Set(
-      db.tuanHoc
-        .filter((t) =>
-          ky === "nam"
-            ? ix.hk.get(t.maHocKy)?.maNamHoc === namHoc.maNamHoc
-            : t.maHocKy === hocKy.maHocKy,
-        )
-        .map((t) => t.maTuanHoc),
-    );
-    const soTuanOk = new Set(
-      db.soDauBaiTuan.filter((s) => tuanOk.has(s.maTuanHoc)).map((s) => s.maSoDauBaiTuan),
-    );
-    return db.tietDay.filter((t) => soTuanOk.has(t.maSoDauBaiTuan)).map(view);
-  }, [db, ix, view, ky, namHoc, hocKy]);
+  const tietTrongKy = useMemo(
+    () => tietTheoKy(db, ix, view, ky, namHoc, hocKy),
+    [db, ix, view, ky, namHoc, hocKy],
+  );
   const maLops = new Set(lops.map((l) => l.maLop));
   const tiets = tietTrongKy.filter((t) => maLops.has(t.lop.maLop));
   const tenKy =
     ky === "nam" ? `Năm học ${namHoc.tenNamHoc}` : `${hocKy.tenHocKy} năm học ${namHoc.tenNamHoc}`;
   const tenKhoi = khoi === "all" ? "Toàn trường" : (ix.khoi.get(khoi)?.tenKhoi ?? "");
 
-  const bang: Bang = useMemo(() => {
-    if (loai === "tonghop") {
-      const ds = tietTrongKy
-        .filter((t) => t.lop.maLop === maLop)
-        .sort((a, b) => a.ngayDay.localeCompare(b.ngayDay) || a.tiet - b.tiet);
-      return {
-        tieuDe: `Sổ đầu bài tổng hợp lớp ${ix.lop.get(maLop)?.tenLop ?? ""}`,
-        phamVi: `Lớp ${ix.lop.get(maLop)?.tenLop ?? ""} – ${tenKy}`,
-        head: [
-          "Tuần",
-          "Thứ",
-          "Ngày",
-          "Tiết",
-          "Môn",
-          "Tiết PPCT",
-          "Nội dung bài dạy",
-          "Giáo viên",
-          "Vắng P",
-          "Vắng K",
-          "Nhận xét",
-          "Điểm",
-          "Xếp loại",
-          "Trạng thái",
-        ],
-        rows: ds.map((t) => [
-          t.tuan.soTuan,
-          THU_LABEL[t.thu] ?? "",
-          fmtDate(t.ngayDay),
-          t.tiet,
-          t.mon.tenMonHoc,
-          t.soThuTuTiet,
-          t.noiDungBaiDay,
-          t.gv?.tenGiaoVien ?? "",
-          t.soVangCoPhep ?? "",
-          t.soVangKhongPhep ?? "",
-          t.nhanXet ?? "",
-          t.diemTietDay ?? "",
-          t.xepLoai ?? "",
-          t.trangThai,
-        ]),
-      };
-    }
-    if (loai === "tiendo") {
-      const m = new Map<
-        string,
-        {
-          gv: string;
-          mon: Set<string>;
-          keHoach: number;
-          denNay: number;
-          daGhi: number;
-          daXN: number;
-          quaHan: number;
-        }
-      >();
-      for (const t of tiets) {
-        const k = t.maGiaoVien;
-        const x = m.get(k) ?? {
-          gv: t.gv?.tenGiaoVien ?? k,
-          mon: new Set(),
-          keHoach: 0,
-          denNay: 0,
-          daGhi: 0,
-          daXN: 0,
-          quaHan: 0,
-        };
-        x.mon.add(t.mon.tenMonHoc);
-        x.keHoach++;
-        if (t.ngayDay <= today) {
-          x.denNay++;
-          if (t.trangThai !== "Chưa ghi") x.daGhi++;
-          else if (t.ngayDay < today) x.quaHan++;
-          if (t.trangThai === "GVBM đã xác nhận") x.daXN++;
-        }
-        m.set(k, x);
-      }
-      return {
-        tieuDe: "Tiến độ giảng dạy theo giáo viên",
-        phamVi: `${tenKhoi} – ${tenKy}`,
-        head: [
-          "Giáo viên",
-          "Môn",
-          "Tiết theo kế hoạch",
-          "Tiết đến hôm nay",
-          "Đã ghi",
-          "Đã xác nhận",
-          "Chưa ghi quá hạn",
-          "Tỉ lệ ghi (%)",
-        ],
-        rows: [...m.values()]
-          .sort((a, b) => a.gv.localeCompare(b.gv))
-          .map((x) => [
-            x.gv,
-            [...x.mon].join(", "),
-            x.keHoach,
-            x.denNay,
-            x.daGhi,
-            x.daXN,
-            x.quaHan,
-            pct(x.daGhi, x.denNay),
-          ]),
-      };
-    }
-    if (loai === "xeploai") {
-      return {
-        tieuDe: "Kết quả xếp loại tiết học theo lớp",
-        phamVi: `${tenKhoi} – ${tenKy}`,
-        head: ["Lớp", ...XEP_LOAI, "Tổng tiết đã xếp loại", "Điểm TB", "Tỉ lệ Tốt (%)"],
-        rows: lops.map((l) => {
-          const ds = tiets.filter((t) => t.lop.maLop === l.maLop && t.xepLoai);
-          const dem = XEP_LOAI.map((x) => ds.filter((t) => t.xepLoai === x).length);
-          const diem = ds.filter((t) => t.diemTietDay !== null);
-          const tb = diem.length
-            ? Math.round((diem.reduce((s, t) => s + (t.diemTietDay ?? 0), 0) / diem.length) * 10) /
-              10
-            : "";
-          return [l.tenLop, ...dem, ds.length, tb, pct(dem[0]!, ds.length)];
-        }),
-      };
-    }
-    return {
-      tieuDe: "Tình trạng hoàn thiện sổ đầu bài",
-      phamVi: `${tenKhoi} – năm học ${namHoc.tenNamHoc}`,
-      head: [
-        "Lớp",
-        "GVCN",
-        "Tiết đã diễn ra",
-        "Đã ghi",
-        "Đã xác nhận",
-        "Chưa ghi quá hạn",
-        "Chờ chỉnh sửa",
-        "Tuần đã xác nhận",
-        "Trạng thái sổ",
-      ],
-      rows: lops.map((l) => {
-        const so = ix.soByLop.get(l.maLop);
-        if (!so)
-          return [
-            l.tenLop,
-            ix.gv.get(l.maGiaoVien)?.tenGiaoVien ?? "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "",
-            "Chưa hình thành",
-          ];
-        const s = thongKeSo(so, ix);
-        return [
-          l.tenLop,
-          ix.gv.get(l.maGiaoVien)?.tenGiaoVien ?? "",
-          s.daDienRa,
-          s.daGhi,
-          s.daXacNhan,
-          s.chuaGhiQuaHan,
-          s.choChinhSua,
-          `${s.tuanDaXacNhan}/${s.tuanDaHet}`,
-          so.trangThai,
-        ];
-      }),
-    };
-  }, [loai, tietTrongKy, tiets, lops, maLop, ix, tenKy, tenKhoi, namHoc, today]);
+  const bang: Bang = useMemo(
+    () => lapBang(loai, { tietTrongKy, tiets, lops, maLop, ix, tenKy, tenKhoi, namHoc, today }),
+    [loai, tietTrongKy, tiets, lops, maLop, ix, tenKy, tenKhoi, namHoc, today],
+  );
 
-  const tenTep = (ext: string) => `${bang.tieuDe.replace(/\s+/g, "_")}_${today}.${ext}`;
+  // Tên tệp không dấu để mở/gửi an toàn trên mọi máy (Windows, Zalo, email).
+  const tenTep = (ext: string) =>
+    `${bang.tieuDe
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .replace(/[^A-Za-z0-9]+/g, "_")}_${today}.${ext}`;
   const htmlBang = () => {
     const esc = (s: string | number) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
     return `<html><head><meta charset="utf-8"><title>${esc(bang.tieuDe)}</title><style>body{font-family:'Times New Roman',serif;font-size:12pt;margin:24px}h3,h2{text-align:center;margin:4px}p{text-align:center;margin:2px}table{border-collapse:collapse;width:100%;margin-top:12px;font-size:11pt}th,td{border:1px solid #333;padding:4px 6px;vertical-align:top}th{background:#e8edf5}.k{display:flex;justify-content:space-between;margin-top:24px}</style></head><body>
