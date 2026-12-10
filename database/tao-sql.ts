@@ -41,6 +41,25 @@ let ham = `-- ==================================================================
 -- Chạy sau 01_tao_bang.sql. File này được sinh tự động từ database/tao-sql.ts.
 -- =====================================================================
 
+-- Bảng kỹ thuật (bổ sung ngoài PTTKHT): phạm vi sổ tuần BGH trả lại / mở khóa, cần sửa và xác nhận lại.
+CREATE TABLE IF NOT EXISTS pham_vi_chinh_sua (
+  ma_pham_vi         VARCHAR(40) PRIMARY KEY,
+  ma_so_dau_bai      VARCHAR(15) NOT NULL REFERENCES so_dau_bai (ma_so_dau_bai),
+  ma_so_dau_bai_tuan VARCHAR(20) NOT NULL REFERENCES so_dau_bai_tuan (ma_so_dau_bai_tuan),
+  UNIQUE (ma_so_dau_bai, ma_so_dau_bai_tuan)
+);
+ALTER TABLE pham_vi_chinh_sua ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON pham_vi_chinh_sua FROM anon, authenticated;
+-- Phạm vi của các sổ đang "Yêu cầu chỉnh sửa" có sẵn trước khi có bảng này: các tuần có tiết "Chờ chỉnh sửa".
+INSERT INTO pham_vi_chinh_sua (ma_pham_vi, ma_so_dau_bai, ma_so_dau_bai_tuan)
+SELECT DISTINCT s.ma_so_dau_bai || '|' || st.ma_so_dau_bai_tuan, s.ma_so_dau_bai, st.ma_so_dau_bai_tuan
+FROM so_dau_bai s
+JOIN so_dau_bai_tuan st ON st.ma_so_dau_bai = s.ma_so_dau_bai
+JOIN tiet_day t ON t.ma_so_dau_bai_tuan = st.ma_so_dau_bai_tuan AND t.trang_thai = 'Chờ chỉnh sửa'
+WHERE s.trang_thai = 'Yêu cầu chỉnh sửa'
+  AND NOT EXISTS (SELECT 1 FROM pham_vi_chinh_sua p WHERE p.ma_so_dau_bai = s.ma_so_dau_bai)
+ON CONFLICT DO NOTHING;
+
 -- Bảng kỹ thuật: số phiên bản dữ liệu, tăng 1 sau mỗi lần ghi (chống ghi đè khi nhiều người thao tác cùng lúc).
 CREATE TABLE IF NOT EXISTS he_thong (
   khoa      SMALLINT PRIMARY KEY DEFAULT 1 CHECK (khoa = 1),

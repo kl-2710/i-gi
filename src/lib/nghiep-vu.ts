@@ -997,7 +997,7 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
       return { ok: false, message: 'Tiết dạy phải ở trạng thái "GVBM đã xác nhận".' };
     const so = v.so.trangThai;
     if (so === "Đã mở khóa") {
-      if (!phamViCua(ref.current, v.so.maSoDauBai, todayISO()).includes(v.soTuan.maSoDauBaiTuan))
+      if (!phamViCua(ref.current, v.so.maSoDauBai).includes(v.soTuan.maSoDauBaiTuan))
         return { ok: false, message: "Tiết không thuộc phạm vi đã được mở khóa." };
     } else if (so !== "Đang thực hiện" && so !== "Yêu cầu chỉnh sửa")
       return { ok: false, message: `Sổ đầu bài đang ở trạng thái "${so}".` };
@@ -1106,7 +1106,7 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
     };
     let them = "";
     if (so.trangThai === "Yêu cầu chỉnh sửa") {
-      const pv = phamViCua(d, so.maSoDauBai, todayISO());
+      const pv = phamViCua(d, so.maSoDauBai);
       const conLai = pv.filter(
         (m) =>
           m !== maST &&
@@ -1118,6 +1118,7 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
           soDauBai: next.soDauBai.map((s) =>
             s.maSoDauBai === so.maSoDauBai ? { ...s, trangThai: "Đang thực hiện" } : s,
           ),
+          phamViChinhSua: next.phamViChinhSua.filter((p) => p.maSoDauBai !== so.maSoDauBai),
         };
         them = ' Các tuần bị trả lại đã được xác nhận lại, sổ chuyển về "Đang thực hiện".';
       }
@@ -1183,6 +1184,13 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
           ? { ...t, trangThai: "Chờ chỉnh sửa", lyDoChinhSua: lyDo.trim(), coDeNghiChinhSua: false }
           : t,
       ),
+      // Ghi nhận phạm vi trả lại / mở khóa (gộp với phạm vi đang có của sổ).
+      phamViChinhSua: [
+        ...d.phamViChinhSua.filter(
+          (p) => p.maSoDauBai !== maSo || !tuan.includes(p.maSoDauBaiTuan),
+        ),
+        ...tuan.map((m) => ({ maPhamVi: `${maSo}|${m}`, maSoDauBai: maSo, maSoDauBaiTuan: m })),
+      ],
     };
     const gvbm = new Set(
       d.tietDay.filter((t) => tietSet.has(t.maTietDay)).map((t) => t.maGiaoVien),
@@ -1260,6 +1268,7 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
               }
             : s,
         ),
+        phamViChinhSua: d.phamViChinhSua.filter((p) => p.maSoDauBai !== maSo),
       },
       {
         hanhDong: "Xác nhận sổ đầu bài năm học",

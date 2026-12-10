@@ -6,7 +6,7 @@ Lovable: **Cloud → Database → SQL editor** (dán nội dung từng tệp r�
 | Thứ tự | Tệp | Nội dung |
 |---|---|---|
 | 1 | `01_tao_bang.sql` | 22 bảng, khóa chính/ngoại, ràng buộc, chỉ mục; bật RLS và chặn truy cập trực tiếp từ trình duyệt |
-| 2 | `02_ham.sql` | Hàm `tai_du_lieu`, `ap_dung_thay_doi`, `lay_mat_khau`, `phien_ban` và bảng kỹ thuật `he_thong` |
+| 2 | `02_ham.sql` | Hàm `tai_du_lieu`, `ap_dung_thay_doi`, `lay_mat_khau`, `phien_ban` và các bảng kỹ thuật `he_thong`, `goi_tam`, `pham_vi_chinh_sua`. Chạy lại được nhiều lần (khi có bản cập nhật) mà không mất dữ liệu |
 | 3 | `03_du_lieu_khoi_tao.sql` | Phân quyền, 23 quyền, khối, môn học, tài khoản `admin` / `KhuongMai@2026` |
 
 `02_ham.sql` và `03_du_lieu_khoi_tao.sql` được sinh tự động từ mã nguồn:
@@ -33,3 +33,11 @@ npx tsx database/tao-sql.ts
 | `DATETIME2` | `TIMESTAMPTZ` |
 | `TINYINT` | `SMALLINT` |
 | `DECIMAL(4,2)` | `NUMERIC(4,2)` |
+
+## Bảng kỹ thuật bổ sung ngoài PTTKHT
+
+| Bảng | Mục đích |
+|---|---|
+| `he_thong` | Số phiên bản dữ liệu, chống ghi đè khi nhiều người thao tác cùng lúc |
+| `goi_tam` | Nhận dữ liệu lớn (nạp mẫu, hình thành tiết dạy) thành nhiều phần rồi ghi trong một giao dịch |
+| `pham_vi_chinh_sua` | Các sổ tuần BGH trả lại / mở khóa; sổ trở về "Đang thực hiện" khi GVCN xác nhận lại đủ các tuần này |

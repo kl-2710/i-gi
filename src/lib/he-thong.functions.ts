@@ -9,41 +9,8 @@ import { createServerFn } from "@tanstack/react-start";
 import type { Database } from "@/lib/db";
 import type { ThayDoi } from "@/lib/dong-bo";
 import type { TenHanhDong } from "@/lib/nghiep-vu";
-import type { KetQua, Permission } from "@/lib/types";
-
-/** Quyền cần có cho từng thao tác (null: mọi người đã đăng nhập; "khong": không cho gọi qua máy chủ). */
-const QUYEN_THAO_TAC: Record<TenHanhDong, Permission | null | "khong"> = {
-  doiMatKhau: "khong", // dùng doiMatKhau riêng bên dưới (cần kiểm tra mật khẩu cũ)
-  capNhatHoSo: null,
-  themTaiKhoan: "taikhoan.quanly",
-  capNhatTaiKhoan: "taikhoan.quanly",
-  doiTrangThaiTaiKhoan: "taikhoan.quanly",
-  datLaiMatKhau: "taikhoan.quanly",
-  capNhatQuyen: "phanquyen.quanly",
-  luuNamHoc: "namhoc.quanly",
-  luuHocKy: "namhoc.quanly",
-  luuTuanHoc: "tuanhoc.quanly",
-  themNgayNghi: "ngaynghi.quanly",
-  xoaNgayNghi: "ngaynghi.quanly",
-  luuLop: "danhmuc.quanly",
-  nhapPPCT: "ppct.nhap",
-  nhapTKB: "tkb.nhap",
-  hinhThanhTietDay: "tietday.hinhthanh",
-  luuTietDay: "tietday.capnhat",
-  xacNhanTietDay: "tietday.capnhat",
-  deNghiChinhSua: "tietday.denghi",
-  choPhepChinhSua: "tietday.chophep",
-  khongChapNhan: "tietday.chophep",
-  xacNhanTuan: "sotuan.xacnhan",
-  tuChoiSo: "sodaubai.tuchoi",
-  xacNhanSoNamHoc: "sodaubai.xacnhan",
-  khoaSo: "sodaubai.khoa",
-  moKhoaSo: "sodaubai.mokhoa",
-  kiemTraCapNhatTiet: "khong", // chỉ kiểm tra, không ghi
-  ghiLichSuXuat: "baocao.xuat",
-  danhDauDaDoc: null,
-  docTatCa: null,
-};
+import { QUYEN_THAO_TAC } from "@/lib/quyen-thao-tac";
+import type { KetQua } from "@/lib/types";
 
 /** Phần dữ liệu gửi về trình duyệt: hoặc các thay đổi, hoặc toàn bộ dữ liệu được phép xem. */
 export type DongBo = { phienBan: number; thayDoi?: ThayDoi | undefined; db?: Database | undefined };

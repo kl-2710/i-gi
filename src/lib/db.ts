@@ -14,6 +14,7 @@ import {
 import { hinhThanh } from "./hinh-thanh";
 import { PHAN_QUYEN_MAC_DINH } from "./permissions";
 import type {
+  PhamViChinhSua,
   ChiTietPPCT,
   ChiTietTKB,
   GiaoVien,
@@ -59,6 +60,7 @@ export interface Database {
   tietDay: TietDay[];
   soDauBai: SoDauBai[];
   soDauBaiTuan: SoDauBaiTuan[];
+  phamViChinhSua: PhamViChinhSua[];
 }
 
 /** Mật khẩu mặc định dùng chung cho tài khoản mới (theo quy định của nhà trường). */
@@ -322,6 +324,7 @@ export function taoDuLieuMau(): Database {
     tietDay: [],
     soDauBai: [],
     soDauBaiTuan: [],
+    phamViChinhSua: [],
   };
   const today = todayISO();
 
@@ -650,6 +653,18 @@ export function taoDuLieuMau(): Database {
   Object.assign(db, cur);
 
   moPhongTrangThai(db, r, today);
+  // Phạm vi trả lại của sổ "Yêu cầu chỉnh sửa": các tuần có tiết "Chờ chỉnh sửa"
+  const tuanCho = new Set(
+    db.tietDay.filter((t) => t.trangThai === "Chờ chỉnh sửa").map((t) => t.maSoDauBaiTuan),
+  );
+  for (const s of db.soDauBai.filter((x) => x.trangThai === "Yêu cầu chỉnh sửa"))
+    for (const st of db.soDauBaiTuan)
+      if (st.maSoDauBai === s.maSoDauBai && tuanCho.has(st.maSoDauBaiTuan))
+        db.phamViChinhSua.push({
+          maPhamVi: `${s.maSoDauBai}|${st.maSoDauBaiTuan}`,
+          maSoDauBai: s.maSoDauBai,
+          maSoDauBaiTuan: st.maSoDauBaiTuan,
+        });
   taoNhatKyVaThongBao(db, today);
   return db;
 }

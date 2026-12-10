@@ -3,6 +3,25 @@
 -- Chạy sau 01_tao_bang.sql. File này được sinh tự động từ database/tao-sql.ts.
 -- =====================================================================
 
+-- Bảng kỹ thuật (bổ sung ngoài PTTKHT): phạm vi sổ tuần BGH trả lại / mở khóa, cần sửa và xác nhận lại.
+CREATE TABLE IF NOT EXISTS pham_vi_chinh_sua (
+  ma_pham_vi         VARCHAR(40) PRIMARY KEY,
+  ma_so_dau_bai      VARCHAR(15) NOT NULL REFERENCES so_dau_bai (ma_so_dau_bai),
+  ma_so_dau_bai_tuan VARCHAR(20) NOT NULL REFERENCES so_dau_bai_tuan (ma_so_dau_bai_tuan),
+  UNIQUE (ma_so_dau_bai, ma_so_dau_bai_tuan)
+);
+ALTER TABLE pham_vi_chinh_sua ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON pham_vi_chinh_sua FROM anon, authenticated;
+-- Phạm vi của các sổ đang "Yêu cầu chỉnh sửa" có sẵn trước khi có bảng này: các tuần có tiết "Chờ chỉnh sửa".
+INSERT INTO pham_vi_chinh_sua (ma_pham_vi, ma_so_dau_bai, ma_so_dau_bai_tuan)
+SELECT DISTINCT s.ma_so_dau_bai || '|' || st.ma_so_dau_bai_tuan, s.ma_so_dau_bai, st.ma_so_dau_bai_tuan
+FROM so_dau_bai s
+JOIN so_dau_bai_tuan st ON st.ma_so_dau_bai = s.ma_so_dau_bai
+JOIN tiet_day t ON t.ma_so_dau_bai_tuan = st.ma_so_dau_bai_tuan AND t.trang_thai = 'Chờ chỉnh sửa'
+WHERE s.trang_thai = 'Yêu cầu chỉnh sửa'
+  AND NOT EXISTS (SELECT 1 FROM pham_vi_chinh_sua p WHERE p.ma_so_dau_bai = s.ma_so_dau_bai)
+ON CONFLICT DO NOTHING;
+
 -- Bảng kỹ thuật: số phiên bản dữ liệu, tăng 1 sau mỗi lần ghi (chống ghi đè khi nhiều người thao tác cùng lúc).
 CREATE TABLE IF NOT EXISTS he_thong (
   khoa      SMALLINT PRIMARY KEY DEFAULT 1 CHECK (khoa = 1),
@@ -40,7 +59,8 @@ SELECT jsonb_build_object(
   'chiTietTKB', (SELECT coalesce(jsonb_agg(jsonb_build_object('maChiTietTKB', ma_chi_tiet_tkb, 'thu', thu, 'tiet', tiet, 'maTKB', ma_tkb, 'maLop', ma_lop, 'maMonHoc', ma_mon_hoc, 'maGiaoVien', ma_giao_vien) ORDER BY ma_chi_tiet_tkb), '[]'::jsonb) FROM chi_tiet_tkb),
   'soDauBai', (SELECT coalesce(jsonb_agg(jsonb_build_object('maSoDauBai', ma_so_dau_bai, 'trangThai', trang_thai, 'lyDo', ly_do, 'thoiDiemXacNhanBGH', thoi_diem_xac_nhan_bgh, 'maLop', ma_lop, 'maTaiKhoan', ma_tai_khoan) ORDER BY ma_so_dau_bai), '[]'::jsonb) FROM so_dau_bai),
   'soDauBaiTuan', (SELECT coalesce(jsonb_agg(jsonb_build_object('maSoDauBaiTuan', ma_so_dau_bai_tuan, 'trangThai', trang_thai, 'thoiDiemXacNhanGVCN', thoi_diem_xac_nhan_gvcn, 'maSoDauBai', ma_so_dau_bai, 'maTuanHoc', ma_tuan_hoc) ORDER BY ma_so_dau_bai_tuan), '[]'::jsonb) FROM so_dau_bai_tuan),
-  'tietDay', (SELECT coalesce(jsonb_agg(jsonb_build_object('maTietDay', ma_tiet_day, 'ngayDay', ngay_day, 'soVangCoPhep', so_vang_co_phep, 'soVangKhongPhep', so_vang_khong_phep, 'nhanXet', nhan_xet, 'diemTietDay', diem_tiet_day, 'xepLoai', xep_loai, 'trangThai', trang_thai, 'thoiDiemXacNhan', thoi_diem_xac_nhan, 'coDeNghiChinhSua', co_de_nghi_chinh_sua, 'lyDoDeNghiSua', ly_do_de_nghi_sua, 'thoiDiemDeNghiSua', thoi_diem_de_nghi_sua, 'lyDoChinhSua', ly_do_chinh_sua, 'maChiTietTKB', ma_chi_tiet_tkb, 'maChiTietPPCT', ma_chi_tiet_ppct, 'maGiaoVien', ma_giao_vien, 'maSoDauBaiTuan', ma_so_dau_bai_tuan) ORDER BY ma_tiet_day), '[]'::jsonb) FROM tiet_day)
+  'tietDay', (SELECT coalesce(jsonb_agg(jsonb_build_object('maTietDay', ma_tiet_day, 'ngayDay', ngay_day, 'soVangCoPhep', so_vang_co_phep, 'soVangKhongPhep', so_vang_khong_phep, 'nhanXet', nhan_xet, 'diemTietDay', diem_tiet_day, 'xepLoai', xep_loai, 'trangThai', trang_thai, 'thoiDiemXacNhan', thoi_diem_xac_nhan, 'coDeNghiChinhSua', co_de_nghi_chinh_sua, 'lyDoDeNghiSua', ly_do_de_nghi_sua, 'thoiDiemDeNghiSua', thoi_diem_de_nghi_sua, 'lyDoChinhSua', ly_do_chinh_sua, 'maChiTietTKB', ma_chi_tiet_tkb, 'maChiTietPPCT', ma_chi_tiet_ppct, 'maGiaoVien', ma_giao_vien, 'maSoDauBaiTuan', ma_so_dau_bai_tuan) ORDER BY ma_tiet_day), '[]'::jsonb) FROM tiet_day),
+  'phamViChinhSua', (SELECT coalesce(jsonb_agg(jsonb_build_object('maPhamVi', ma_pham_vi, 'maSoDauBai', ma_so_dau_bai, 'maSoDauBaiTuan', ma_so_dau_bai_tuan) ORDER BY ma_pham_vi), '[]'::jsonb) FROM pham_vi_chinh_sua)
 );
 $$;
 
@@ -50,6 +70,7 @@ DROP FUNCTION IF EXISTS ap_dung_thay_doi(jsonb);
 CREATE OR REPLACE FUNCTION _ap_dung(p jsonb) RETURNS void
 LANGUAGE plpgsql SET search_path = public AS $$
 BEGIN
+  IF p ? 'phamViChinhSua' THEN DELETE FROM pham_vi_chinh_sua WHERE ma_pham_vi IN (SELECT jsonb_array_elements_text(p->'phamViChinhSua'->'xoa')); END IF;
   IF p ? 'tietDay' THEN DELETE FROM tiet_day WHERE ma_tiet_day IN (SELECT jsonb_array_elements_text(p->'tietDay'->'xoa')); END IF;
   IF p ? 'soDauBaiTuan' THEN DELETE FROM so_dau_bai_tuan WHERE ma_so_dau_bai_tuan IN (SELECT jsonb_array_elements_text(p->'soDauBaiTuan'->'xoa')); END IF;
   IF p ? 'soDauBai' THEN DELETE FROM so_dau_bai WHERE ma_so_dau_bai IN (SELECT jsonb_array_elements_text(p->'soDauBai'->'xoa')); END IF;
@@ -172,6 +193,11 @@ BEGIN
     INSERT INTO tiet_day (ma_tiet_day, ngay_day, so_vang_co_phep, so_vang_khong_phep, nhan_xet, diem_tiet_day, xep_loai, trang_thai, thoi_diem_xac_nhan, co_de_nghi_chinh_sua, ly_do_de_nghi_sua, thoi_diem_de_nghi_sua, ly_do_chinh_sua, ma_chi_tiet_tkb, ma_chi_tiet_ppct, ma_giao_vien, ma_so_dau_bai_tuan)
     SELECT ma_tiet_day, ngay_day, so_vang_co_phep, so_vang_khong_phep, nhan_xet, diem_tiet_day, xep_loai, trang_thai, thoi_diem_xac_nhan, co_de_nghi_chinh_sua, ly_do_de_nghi_sua, thoi_diem_de_nghi_sua, ly_do_chinh_sua, ma_chi_tiet_tkb, ma_chi_tiet_ppct, ma_giao_vien, ma_so_dau_bai_tuan FROM jsonb_to_recordset(p->'tietDay'->'ghi') AS r(ma_tiet_day text, ngay_day date, so_vang_co_phep int, so_vang_khong_phep int, nhan_xet text, diem_tiet_day numeric, xep_loai text, trang_thai text, thoi_diem_xac_nhan timestamptz, co_de_nghi_chinh_sua boolean, ly_do_de_nghi_sua text, thoi_diem_de_nghi_sua timestamptz, ly_do_chinh_sua text, ma_chi_tiet_tkb text, ma_chi_tiet_ppct text, ma_giao_vien text, ma_so_dau_bai_tuan text)
     ON CONFLICT (ma_tiet_day) DO UPDATE SET ngay_day = EXCLUDED.ngay_day, so_vang_co_phep = EXCLUDED.so_vang_co_phep, so_vang_khong_phep = EXCLUDED.so_vang_khong_phep, nhan_xet = EXCLUDED.nhan_xet, diem_tiet_day = EXCLUDED.diem_tiet_day, xep_loai = EXCLUDED.xep_loai, trang_thai = EXCLUDED.trang_thai, thoi_diem_xac_nhan = EXCLUDED.thoi_diem_xac_nhan, co_de_nghi_chinh_sua = EXCLUDED.co_de_nghi_chinh_sua, ly_do_de_nghi_sua = EXCLUDED.ly_do_de_nghi_sua, thoi_diem_de_nghi_sua = EXCLUDED.thoi_diem_de_nghi_sua, ly_do_chinh_sua = EXCLUDED.ly_do_chinh_sua, ma_chi_tiet_tkb = EXCLUDED.ma_chi_tiet_tkb, ma_chi_tiet_ppct = EXCLUDED.ma_chi_tiet_ppct, ma_giao_vien = EXCLUDED.ma_giao_vien, ma_so_dau_bai_tuan = EXCLUDED.ma_so_dau_bai_tuan;
+  END IF;
+  IF p ? 'phamViChinhSua' THEN
+    INSERT INTO pham_vi_chinh_sua (ma_pham_vi, ma_so_dau_bai, ma_so_dau_bai_tuan)
+    SELECT ma_pham_vi, ma_so_dau_bai, ma_so_dau_bai_tuan FROM jsonb_to_recordset(p->'phamViChinhSua'->'ghi') AS r(ma_pham_vi text, ma_so_dau_bai text, ma_so_dau_bai_tuan text)
+    ON CONFLICT (ma_pham_vi) DO UPDATE SET ma_so_dau_bai = EXCLUDED.ma_so_dau_bai, ma_so_dau_bai_tuan = EXCLUDED.ma_so_dau_bai_tuan;
   END IF;
 END;
 $$;

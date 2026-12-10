@@ -237,6 +237,16 @@ export interface SoDauBaiTuan {
   maTuanHoc: string;
 }
 
+/**
+ * Bảng kỹ thuật (bổ sung ngoài PTTKHT): các sổ tuần thuộc phạm vi BGH trả lại / mở khóa,
+ * cần chỉnh sửa và xác nhận lại. Mã = `${maSoDauBai}|${maSoDauBaiTuan}`.
+ */
+export interface PhamViChinhSua {
+  maPhamVi: string;
+  maSoDauBai: string;
+  maSoDauBaiTuan: string;
+}
+
 export type TrangThaiSo =
   "Đang thực hiện" | "Yêu cầu chỉnh sửa" | "BGH đã xác nhận" | "Đã khóa" | "Đã mở khóa";
 

@@ -217,6 +217,7 @@ export function locTheoVaiTro(db: Database, a: NguoiThucHien): Database {
     ...out,
     soDauBai: so,
     soDauBaiTuan: soTuan,
+    phamViChinhSua: db.phamViChinhSua.filter((p) => maSo.has(p.maSoDauBai)),
     tietDay: db.tietDay.filter((t) => maSoTuan.has(t.maSoDauBaiTuan)),
   };
 }
