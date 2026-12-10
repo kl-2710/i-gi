@@ -49,8 +49,7 @@ function LoginPage() {
       return;
     }
     setLoading(true);
-    setTimeout(() => {
-      const r = dangNhap(u, p);
+    void dangNhap(u, p).then((r) => {
       setLoading(false);
       if (!r.ok) {
         setErr(r.message);
@@ -58,7 +57,7 @@ function LoginPage() {
       }
       if (!r.canDoiMatKhau) toast.success("Đăng nhập thành công");
       navigate({ to: "/dashboard" });
-    }, 400);
+    });
   };
 
   return (

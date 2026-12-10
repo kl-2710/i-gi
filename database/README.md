@@ -1,0 +1,35 @@
+# Cơ sở dữ liệu (Lovable Cloud – PostgreSQL)
+
+Ba tệp SQL dựng toàn bộ CSDL theo PTTKHT mục 3.3. Chạy **một lần, đúng thứ tự** trong
+Lovable: **Cloud → Database → SQL editor** (dán nội dung từng tệp rồi bấm Run).
+
+| Thứ tự | Tệp | Nội dung |
+|---|---|---|
+| 1 | `01_tao_bang.sql` | 22 bảng, khóa chính/ngoại, ràng buộc, chỉ mục; bật RLS và chặn truy cập trực tiếp từ trình duyệt |
+| 2 | `02_ham.sql` | Hàm `tai_du_lieu`, `ap_dung_thay_doi`, `lay_mat_khau`, `phien_ban` và bảng kỹ thuật `he_thong` |
+| 3 | `03_du_lieu_khoi_tao.sql` | Phân quyền, 23 quyền, khối, môn học, tài khoản `admin` / `KhuongMai@2026` |
+
+`02_ham.sql` và `03_du_lieu_khoi_tao.sql` được sinh tự động từ mã nguồn:
+
+```bash
+npx tsx database/tao-sql.ts
+```
+
+## Kiến trúc truy cập dữ liệu
+
+- Trình duyệt **không** đọc/ghi bảng trực tiếp (RLS bật, không có policy, đã thu hồi quyền của `anon`, `authenticated`).
+- Mọi thao tác đi qua server function (`src/lib/he-thong.functions.ts`) dùng khóa `service_role`:
+  xác định người dùng từ cookie phiên ký HMAC → kiểm tra quyền → chạy nghiệp vụ (`src/lib/nghiep-vu.ts`)
+  → ghi thay đổi trong một giao dịch (`ap_dung_thay_doi`).
+- Mật khẩu lưu dạng băm PBKDF2-SHA256 (`pbkdf2$20000$muối$băm`).
+- Số `he_thong.phien_ban` tăng sau mỗi lần ghi; nếu hai người ghi cùng lúc, máy chủ tự đọc lại và chạy lại thao tác.
+
+## Khác biệt so với PTTKHT (SQL Server → PostgreSQL)
+
+| SQL Server | PostgreSQL |
+|---|---|
+| `NVARCHAR(n)` | `VARCHAR(n)` (UTF-8) |
+| `BIT` | `BOOLEAN` |
+| `DATETIME2` | `TIMESTAMPTZ` |
+| `TINYINT` | `SMALLINT` |
+| `DECIMAL(4,2)` | `NUMERIC(4,2)` |

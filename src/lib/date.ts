@@ -70,19 +70,23 @@ export function fmtRelative(iso: string, now = new Date()) {
 }
 
 /** Thời điểm kết thúc của một tiết dạy. */
+/** Giờ trường học (Việt Nam, UTC+7) — tính tuyệt đối để máy chủ ở múi giờ nào cũng cho cùng kết quả. */
+export function thoiDiemVN(ngay: string, gio: string) {
+  return new Date(`${ngay}T${gio}:00+07:00`);
+}
+
 export function ketThucTiet(ngay: string, tiet: number) {
-  const [h, m] = (GIO_TIET[tiet]?.kt ?? "11:15").split(":").map(Number);
-  const d = parseDate(ngay);
-  d.setHours(h!, m!, 0, 0);
-  return d;
+  return thoiDiemVN(ngay, GIO_TIET[tiet]?.kt ?? "11:15");
 }
 
 export function nowISO() {
   return new Date().toISOString();
 }
 
+/** Ngày hôm nay theo giờ Việt Nam (UTC+7), không phụ thuộc múi giờ của máy. */
 export function todayISO() {
-  return toISODate(new Date());
+  const d = new Date(Date.now() + 7 * 3600_000);
+  return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}`;
 }
 
 export function trangThaiTheoNgay(bd: string, kt: string, today = todayISO()) {
