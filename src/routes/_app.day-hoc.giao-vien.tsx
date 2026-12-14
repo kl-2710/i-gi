@@ -82,7 +82,7 @@ function GiaoVienPage() {
         >
           {loc.map((r) => (
             <tr key={r.g.maGiaoVien} className="hover:bg-muted/30">
-              <Td className="font-mono text-xs text-muted-foreground">{r.g.maGiaoVien}</Td>
+              <Td className="tabular-nums text-xs text-muted-foreground">{r.g.maGiaoVien}</Td>
               <Td className="font-medium">{r.g.tenGiaoVien}</Td>
               <Td>{r.mon.join(", ") || "—"}</Td>
               <Td className="text-xs text-muted-foreground">{r.lop.join(", ") || "—"}</Td>

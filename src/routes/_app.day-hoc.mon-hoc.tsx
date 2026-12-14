@@ -71,7 +71,7 @@ function MonHocPage() {
         >
           {ds.map((m) => (
             <tr key={m.maMonHoc} className="hover:bg-muted/30">
-              <Td className="font-mono text-xs text-muted-foreground">{m.maMonHoc}</Td>
+              <Td className="tabular-nums text-xs text-muted-foreground">{m.maMonHoc}</Td>
               <Td className="font-medium">{m.tenMonHoc}</Td>
               {db.khoi.map((k) => (
                 <Td key={k.maKhoi} className="tabular-nums">

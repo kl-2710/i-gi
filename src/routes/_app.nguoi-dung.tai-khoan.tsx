@@ -177,7 +177,7 @@ function TaiKhoanPage() {
           {rows.map(({ tk, gv }) => (
             <tr key={tk.maTaiKhoan} className="hover:bg-muted/30">
               <Td>
-                <span className="font-mono text-xs">{tk.tenDangNhap}</span>
+                <span className="tabular-nums text-xs">{tk.tenDangNhap}</span>
                 {tk.yeuCauDoiMatKhau && (
                   <Pill tone="warning" className="ml-2">
                     Chờ đổi mật khẩu

@@ -86,7 +86,7 @@ const LOAI: { ma: Loai; ten: string; moTa: string; icon: typeof BookText }[] = [
 ];
 const MAU_XL: Record<XepLoai, string> = {
   Tốt: "var(--color-success)",
-  Khá: "var(--color-primary)",
+  Khá: "var(--color-info)",
   "Trung bình": "var(--color-warning)",
   Yếu: "var(--color-destructive)",
 };
@@ -133,7 +133,7 @@ function BaoCaoPageInner({ hocKy }: { hocKy: HocKy }) {
       .replace(/[^A-Za-z0-9]+/g, "_")}_${today}.${ext}`;
   const htmlBang = () => {
     const esc = (s: string | number) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;");
-    return `<html><head><meta charset="utf-8"><title>${esc(bang.tieuDe)}</title><style>body{font-family:'Times New Roman',serif;font-size:12pt;margin:24px}h3,h2{text-align:center;margin:4px}p{text-align:center;margin:2px}table{border-collapse:collapse;width:100%;margin-top:12px;font-size:11pt}th,td{border:1px solid #333;padding:4px 6px;vertical-align:top}th{background:#e8edf5}.k{display:flex;justify-content:space-between;margin-top:24px}</style></head><body>
+    return `<html><head><meta charset="utf-8"><title>${esc(bang.tieuDe)}</title><style>body{font-family:'Times New Roman',serif;font-size:12pt;margin:24px}h3,h2{text-align:center;margin:4px}p{text-align:center;margin:2px}table{border-collapse:collapse;width:100%;margin-top:12px;font-size:11pt}th,td{border:1px solid #333;padding:4px 6px;vertical-align:top}th{background:#e7efeb}.k{display:flex;justify-content:space-between;margin-top:24px}</style></head><body>
 <h3>TRƯỜNG THCS KHƯƠNG MAI</h3><h2>${esc(bang.tieuDe.toUpperCase())}</h2><p>${esc(bang.phamVi)}</p><p><i>Ngày xuất: ${fmtDate(today)} – Người xuất: ${esc(me?.hoTen ?? "")}</i></p>
 <table><thead><tr>${bang.head.map((h) => `<th>${esc(h)}</th>`).join("")}</tr></thead><tbody>${bang.rows.map((r) => `<tr>${r.map((c) => `<td>${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></body></html>`;
   };
@@ -440,7 +440,7 @@ function BaoCaoPageInner({ hocKy }: { hocKy: HocKy }) {
                         {l.dinhDangTep}
                       </Pill>
                     </Td>
-                    <Td className="font-mono text-[11px]">{l.tenTep}</Td>
+                    <Td className="tabular-nums text-[11px]">{l.tenTep}</Td>
                     <Td>{ix.gvByTk.get(l.maTaiKhoan)?.tenGiaoVien ?? "—"}</Td>
                   </tr>
                 ))}

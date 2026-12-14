@@ -19,7 +19,7 @@ import type {
   TrangThaiTietDay,
 } from "@/lib/types";
 
-type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "primary" | "navy";
+type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "primary" | "brand" | "dark";
 
 const TONES: Record<Tone, string> = {
   neutral: "bg-muted text-muted-foreground border-border",
@@ -28,7 +28,8 @@ const TONES: Record<Tone, string> = {
   danger: "bg-destructive/10 text-destructive border-destructive/30",
   info: "bg-info/10 text-info border-info/30",
   primary: "bg-primary/10 text-primary border-primary/30",
-  navy: "bg-navy/10 text-navy border-navy/30",
+  brand: "bg-brand/10 text-brand border-brand/30",
+  dark: "bg-foreground/[0.07] text-foreground border-foreground/25",
 };
 
 export function Pill({
@@ -80,7 +81,7 @@ const SO: Record<TrangThaiSo, { tone: Tone; icon: typeof Clock3 }> = {
   "Đang thực hiện": { tone: "info", icon: Clock3 },
   "Yêu cầu chỉnh sửa": { tone: "danger", icon: Undo2 },
   "BGH đã xác nhận": { tone: "success", icon: ShieldCheck },
-  "Đã khóa": { tone: "navy", icon: Lock },
+  "Đã khóa": { tone: "dark", icon: Lock },
   "Đã mở khóa": { tone: "warning", icon: LockOpen },
 };
 

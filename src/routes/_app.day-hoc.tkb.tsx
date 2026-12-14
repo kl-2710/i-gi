@@ -213,7 +213,7 @@ function TKBPageInner({ hocKy }: { hocKy: HocKy }) {
                     {THU.map((t) => (
                       <th
                         key={t}
-                        className="rounded-md bg-navy py-2 text-xs font-semibold text-navy-foreground"
+                        className="rounded-md bg-brand py-2 text-xs font-semibold text-brand-foreground"
                       >
                         {THU_LABEL[t]}
                       </th>

@@ -53,14 +53,14 @@ function Brand({ compact }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
       <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/12 ring-1 ring-white/15">
-        <BookMarked className="size-5 text-navy-foreground" />
+        <BookMarked className="size-5 text-brand-foreground" />
       </div>
       {!compact && (
         <div className="leading-tight">
-          <p className="text-[13px] font-semibold tracking-tight text-navy-foreground sm:text-sm">
+          <p className="text-[13px] font-semibold tracking-tight text-brand-foreground sm:text-sm">
             HỆ THỐNG QUẢN LÝ SỔ ĐẦU BÀI
           </p>
-          <p className="text-[11px] text-navy-foreground/70">TRƯỜNG THCS KHƯƠNG MAI</p>
+          <p className="text-[11px] text-brand-foreground/70">TRƯỜNG THCS KHƯƠNG MAI</p>
         </div>
       )}
     </div>
@@ -133,7 +133,7 @@ function NotificationBell() {
         <Button
           variant="ghost"
           size="icon"
-          className="relative text-navy-foreground hover:bg-white/10 hover:text-navy-foreground"
+          className="relative text-brand-foreground hover:bg-white/10 hover:text-brand-foreground"
           aria-label="Thông báo"
         >
           <Bell className="size-5" />
@@ -214,7 +214,7 @@ function YearSelector() {
   return (
     <div className="hidden items-center gap-1.5 md:flex">
       <Select value={maNamHoc} onValueChange={setNamHoc}>
-        <SelectTrigger className="h-8 w-[172px] border-white/15 bg-white/10 text-xs text-navy-foreground [&>svg]:text-navy-foreground/70">
+        <SelectTrigger className="h-8 w-[172px] border-white/15 bg-white/10 text-xs text-brand-foreground [&>svg]:text-brand-foreground/70">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
@@ -226,7 +226,7 @@ function YearSelector() {
         </SelectContent>
       </Select>
       <Select value={maHocKy} onValueChange={setHocKy}>
-        <SelectTrigger className="h-8 w-[112px] border-white/15 bg-white/10 text-xs text-navy-foreground [&>svg]:text-navy-foreground/70">
+        <SelectTrigger className="h-8 w-[112px] border-white/15 bg-white/10 text-xs text-brand-foreground [&>svg]:text-brand-foreground/70">
           <SelectValue placeholder="Học kỳ" />
         </SelectTrigger>
         <SelectContent>
@@ -261,12 +261,12 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   return (
     <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-3 bg-navy px-3 shadow-sm sm:px-4">
+      <header className="sticky top-0 z-40 flex h-16 items-center justify-between gap-3 bg-brand px-3 shadow-sm sm:px-4">
         <div className="flex min-w-0 items-center gap-2">
           <Button
             variant="ghost"
             size="icon"
-            className="text-navy-foreground hover:bg-white/10 hover:text-navy-foreground lg:hidden"
+            className="text-brand-foreground hover:bg-white/10 hover:text-brand-foreground lg:hidden"
             onClick={() => setMobileOpen(true)}
             aria-label="Mở menu"
           >
@@ -275,7 +275,7 @@ export function AppShell({ children }: { children: ReactNode }) {
           <Button
             variant="ghost"
             size="icon"
-            className="hidden text-navy-foreground hover:bg-white/10 hover:text-navy-foreground lg:inline-flex"
+            className="hidden text-brand-foreground hover:bg-white/10 hover:text-brand-foreground lg:inline-flex"
             onClick={() => setCollapsed((v) => !v)}
             aria-label="Thu gọn menu"
           >
@@ -294,19 +294,21 @@ export function AppShell({ children }: { children: ReactNode }) {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <button className="flex items-center gap-2 rounded-lg px-1.5 py-1 text-left hover:bg-white/10">
-                <span className="flex size-8 items-center justify-center rounded-full bg-white/15 text-xs font-semibold text-navy-foreground">
+                <span className="flex size-8 items-center justify-center rounded-full bg-white/15 text-xs font-semibold text-brand-foreground">
                   {initials}
                 </span>
                 <span className="hidden leading-tight sm:block">
-                  <span className="block text-xs font-medium text-navy-foreground">{me.hoTen}</span>
-                  <span className="block text-[11px] text-navy-foreground/65">
+                  <span className="block text-xs font-medium text-brand-foreground">
+                    {me.hoTen}
+                  </span>
+                  <span className="block text-[11px] text-brand-foreground/65">
                     {ROLE_FULL[me.role].replace(
                       "Giáo viên chủ nhiệm kiêm giáo viên bộ môn",
                       "GVCN kiêm GVBM",
                     )}
                   </span>
                 </span>
-                <ChevronDown className="size-4 text-navy-foreground/70" />
+                <ChevronDown className="size-4 text-brand-foreground/70" />
               </button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-64">
@@ -374,7 +376,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <Button
                   variant="ghost"
                   size="icon"
-                  className="text-navy-foreground hover:bg-white/10"
+                  className="text-brand-foreground hover:bg-white/10"
                   onClick={() => setMobileOpen(false)}
                   aria-label="Đóng menu"
                 >

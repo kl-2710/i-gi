@@ -205,7 +205,7 @@ function SoDauBaiPage() {
         </Link>
         <div className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 shadow-card lg:flex-row lg:items-center lg:justify-between">
           <div className="flex items-start gap-4">
-            <div className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl bg-navy text-navy-foreground">
+            <div className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl bg-brand text-brand-foreground">
               <span className="text-[10px] uppercase opacity-70">Lớp</span>
               <span className="text-lg font-bold leading-none">{lop.tenLop}</span>
             </div>

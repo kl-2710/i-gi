@@ -65,16 +65,16 @@ function Dashboard() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 rounded-2xl border border-border bg-gradient-to-br from-navy to-[oklch(0.36_0.09_258)] p-6 text-navy-foreground shadow-panel md:flex-row md:items-center md:justify-between">
+      <div className="flex flex-col gap-4 rounded-2xl border border-border bg-brand p-6 text-brand-foreground shadow-panel md:flex-row md:items-center md:justify-between">
         <div>
-          <p className="text-sm text-navy-foreground/70">
+          <p className="text-sm text-brand-foreground/70">
             {THU_LABEL[thuCua(today)]}, {fmtDate(today)}
             {tuan ? ` · Tuần ${tuan.soTuan}` : ""}
           </p>
           <h1 className="mt-1 text-2xl font-semibold tracking-tight">
             {chao}, {me.role === "QTV" ? "Quản trị viên" : me.hoTen.split(" ").slice(-1)[0]}!
           </h1>
-          <p className="mt-1 text-sm text-navy-foreground/75">
+          <p className="mt-1 text-sm text-brand-foreground/75">
             {ROLE_FULL[me.role]}
             {namHoc.maNamHoc ? ` · Năm học ${namHoc.tenNamHoc}` : ""}
             {hocKy ? ` · ${hocKy.tenHocKy}` : ""}
@@ -84,7 +84,7 @@ function Dashboard() {
           <Button
             asChild
             variant="secondary"
-            className="self-start bg-white text-navy hover:bg-white/90 md:self-auto"
+            className="self-start bg-white text-brand hover:bg-white/90 md:self-auto"
           >
             <Link to="/so-dau-bai">
               <BookOpen className="size-4" />
