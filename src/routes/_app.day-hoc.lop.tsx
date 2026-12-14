@@ -1,9 +1,10 @@
 import { useMemo, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { CalendarPlus, Pencil, Plus } from "lucide-react";
+import { CalendarPlus, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ChiXem, Section } from "@/components/common/Card";
+import { ActionDialog } from "@/components/common/ActionDialog";
 import { FormDialog } from "@/components/common/FormDialog";
 import { SoBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useApp } from "@/lib/app-state";
+import type { Lop } from "@/lib/types";
 
 export const Route = createFileRoute("/_app/day-hoc/lop")({
   head: () => ({ meta: [{ title: "Khối – Lớp — THCS Khương Mai" }] }),
@@ -28,10 +30,13 @@ const CHUA_PC = "__chua";
 type Form = { maLop?: string | undefined; tenLop: string; maKhoi: string; maGiaoVien: string };
 
 function LopPage() {
-  const { db, ix, can, namHoc, luuLop } = useApp();
+  const { db, ix, can, namHoc, luuLop, xoaLop } = useApp();
   const quanLy = can("danhmuc.quanly");
   const suaDuoc = quanLy && namHoc.trangThai !== "Đã kết thúc";
   const [form, setForm] = useState<Form | null>(null);
+  const [xoa, setXoa] = useState<Lop | null>(null);
+  const xoaSo = xoa ? ix.soByLop.get(xoa.maLop) : undefined;
+  const xoaTKB = xoa ? db.chiTietTKB.filter((c) => c.maLop === xoa.maLop).length : 0;
   const lops = useMemo(
     () => db.lop.filter((l) => l.maNamHoc === namHoc.maNamHoc),
     [db.lop, namHoc],
@@ -86,21 +91,17 @@ function LopPage() {
         {db.khoi.map((k) => {
           const ds = lops.filter((l) => l.maKhoi === k.maKhoi);
           return (
-            <Section
-              key={k.maKhoi}
-              title={k.tenKhoi}
-              description={`${ds.length} lớp · năm học ${namHoc.tenNamHoc}`}
-            >
+            <Section key={k.maKhoi} title={k.tenKhoi} description={`${ds.length} lớp`}>
               <ul className="divide-y divide-border">
                 {ds.map((l) => {
                   const so = ix.soByLop.get(l.maLop);
                   return (
                     <li key={l.maLop} className="flex items-center gap-3 px-4 py-3">
-                      <div className="flex size-10 items-center justify-center rounded-lg bg-brand text-sm font-bold text-brand-foreground">
+                      <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand text-sm font-bold text-brand-foreground">
                         {l.tenLop}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-medium">
+                        <p className="text-sm font-medium">
                           {l.maGiaoVien ? (
                             ix.gv.get(l.maGiaoVien)?.tenGiaoVien
                           ) : (
@@ -108,8 +109,13 @@ function LopPage() {
                           )}
                         </p>
                         <p className="text-xs text-muted-foreground">Giáo viên chủ nhiệm</p>
+                        {so && (
+                          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                            Sổ đầu bài:
+                            <SoBadge status={so.trangThai} />
+                          </p>
+                        )}
                       </div>
-                      {so && <SoBadge status={so.trangThai} className="hidden sm:inline-flex" />}
                       {suaDuoc && (
                         <Button
                           variant="ghost"
@@ -126,6 +132,18 @@ function LopPage() {
                           }
                         >
                           <Pencil className="size-4" />
+                        </Button>
+                      )}
+                      {suaDuoc && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-muted-foreground hover:text-destructive"
+                          aria-label={`Xóa lớp ${l.tenLop}`}
+                          title="Xóa lớp"
+                          onClick={() => setXoa(l)}
+                        >
+                          <Trash2 className="size-4" />
                         </Button>
                       )}
                     </li>
@@ -221,6 +239,26 @@ function LopPage() {
           </>
         )}
       </FormDialog>
+      <ActionDialog
+        open={!!xoa}
+        onOpenChange={(v) => !v && setXoa(null)}
+        title={`Xóa lớp ${xoa?.tenLop ?? ""}?`}
+        description={
+          xoaSo
+            ? "Lớp đã có sổ đầu bài (đã hình thành tiết dạy) nên hệ thống sẽ không cho xóa."
+            : xoaTKB
+              ? `Lớp có ${xoaTKB} tiết trong thời khóa biểu nên hệ thống sẽ không cho xóa. Nhập lại TKB không có lớp này trước.`
+              : "Lớp chưa có thời khóa biểu, sổ đầu bài. Thao tác không hoàn tác được."
+        }
+        confirmLabel="Xóa lớp"
+        destructive
+        onConfirm={() => {
+          if (!xoa) return;
+          const r = xoaLop(xoa.maLop);
+          (r.ok ? toast.success : toast.error)(r.message);
+          setXoa(null);
+        }}
+      />
     </div>
   );
 }
