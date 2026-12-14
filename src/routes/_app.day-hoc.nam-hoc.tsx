@@ -143,7 +143,6 @@ function NamHocPage() {
 
         <Section
           title={nam ? `Học kỳ của năm học ${nam.tenNamHoc}` : "Học kỳ"}
-          description="Học kỳ phải nằm trong năm học và không trùng thời gian với học kỳ khác."
           actions={
             themHK && (
               <Button size="sm" onClick={() => setFHK(hocKyMoi())}>
