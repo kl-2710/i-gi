@@ -1,11 +1,11 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { CalendarRange, FileUp } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { CalendarPlus, CalendarRange, FileUp, Lock } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ChiXem, Section } from "@/components/common/Card";
 import { DateField } from "@/components/common/FormDialog";
-import { ChonTep, KetQuaKiemTra } from "@/components/common/ImportCSV";
+import { ChonTep, KetQuaKiemTra, type NhomLoi } from "@/components/common/ImportCSV";
 import { EmptyState } from "@/components/common/States";
 import { Pill } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
@@ -34,6 +34,9 @@ import type { ChiTietTKB } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/day-hoc/tkb")({
+  validateSearch: (s: Record<string, unknown>) => ({
+    nhap: s["nhap"] === true || s["nhap"] === "true" ? true : undefined,
+  }),
   head: () => ({ meta: [{ title: "Thời khóa biểu — THCS Khương Mai" }] }),
   component: TKBPage,
 });
@@ -74,7 +77,8 @@ function TKBPageInner({ hocKy }: { hocKy: HocKy }) {
   const [cheDo, setCheDo] = useState<"lop" | "gv">("lop");
   const [maLop, setMaLop] = useState(lops[0]?.maLop ?? "");
   const [maGV, setMaGV] = useState(me?.gv.maGiaoVien ?? "");
-  const [nhap, setNhap] = useState(false);
+  const { nhap: moNgay } = Route.useSearch();
+  const [nhap, setNhap] = useState(!!moNgay && quanLy);
 
   const rows = useMemo(
     () => db.chiTietTKB.filter((c) => c.maTKB === tkb?.maTKB),
@@ -296,18 +300,42 @@ function NhapTKBDialog({
   onClose: () => void;
   onSave: (f: { ngayApDung: string; tepTKB: string; dong: Dong[] }) => void;
 }) {
-  const { db, ix, namHoc } = useApp();
+  const { db, ix, namHoc, can } = useApp();
   const daCo = db.tkb.filter((t) => t.maHocKy === hocKy.maHocKy);
   const [ngayApDung, setNgay] = useState(() => {
     const t = todayISO();
     return t >= hocKy.ngayBatDau && t <= hocKy.ngayKetThuc ? t : hocKy.ngayBatDau;
   });
-  const [tep, setTep] = useState<{ ten: string; dong: Dong[]; loi: string[] } | null>(null);
+  const [tep, setTep] = useState<{
+    ten: string;
+    dong: Dong[];
+    loi: string[];
+    nhom?: NhomLoi[];
+  } | null>(null);
   const lops = db.lop.filter((l) => l.maNamHoc === namHoc.maNamHoc);
 
   const kiemTra = (ten: string, rows: string[][]) => {
     const loi: string[] = [];
     const dong: Dong[] = [];
+    // Gộp lỗi cùng loại: "Không tìm thấy 8 lớp: 6A1, 6A2…", mở ra xem chi tiết từng dòng.
+    const nhom = new Map<
+      string,
+      { tieuDe: (gt: string[], n: number) => string; gt: Set<string>; chiTiet: string[] }
+    >();
+    const them = (
+      k: string,
+      tieuDe: (gt: string[], n: number) => string,
+      chiTiet: string,
+      gt?: string,
+    ) => {
+      const x = nhom.get(k) ?? { tieuDe, gt: new Set<string>(), chiTiet: [] };
+      if (gt !== undefined) x.gt.add(gt);
+      x.chiTiet.push(chiTiet);
+      nhom.set(k, x);
+      loi.push(chiTiet);
+    };
+    const ds = (gt: string[]) =>
+      gt.slice(0, 8).join(", ") + (gt.length > 8 ? `… (+${gt.length - 8})` : "");
     const body = rows[0] && isNaN(Number(rows[0][0])) ? rows.slice(1) : rows;
     const oLop = new Set<string>();
     const oGV = new Map<string, string>();
@@ -323,27 +351,72 @@ function NhapTKBDialog({
       const lop = timLop(r[2] ?? "");
       const mon = timMon(r[3] ?? "");
       const gv = timGV(r[4] ?? "");
-      if (!(thu >= 2 && thu <= 6)) loi.push(`Dòng ${n}: thứ phải từ 2 đến 6`);
-      if (!(tiet >= 1 && tiet <= 5)) loi.push(`Dòng ${n}: tiết phải từ 1 đến 5`);
+      if (!(thu >= 2 && thu <= 6))
+        them(
+          "thu",
+          (_, k) => `${k} dòng có thứ không hợp lệ (phải từ 2 đến 6)`,
+          `Dòng ${n}: thứ phải từ 2 đến 6`,
+        );
+      if (!(tiet >= 1 && tiet <= 5))
+        them(
+          "tiet",
+          (_, k) => `${k} dòng có tiết không hợp lệ (phải từ 1 đến 5)`,
+          `Dòng ${n}: tiết phải từ 1 đến 5`,
+        );
       if (!lop)
-        loi.push(`Dòng ${n}: không tìm thấy lớp "${r[2] ?? ""}" trong năm học ${namHoc.tenNamHoc}`);
-      if (!mon) loi.push(`Dòng ${n}: không tìm thấy môn "${r[3] ?? ""}"`);
-      if (!gv) loi.push(`Dòng ${n}: không tìm thấy giáo viên "${r[4] ?? ""}"`);
+        them(
+          "lop",
+          (gt, k) =>
+            `Không tìm thấy ${gt.length} lớp trong năm học ${namHoc.tenNamHoc} (${k} dòng): ${ds(gt)}`,
+          `Dòng ${n}: không tìm thấy lớp "${r[2] ?? ""}" trong năm học ${namHoc.tenNamHoc}`,
+          (r[2] ?? "").trim() || "(trống)",
+        );
+      if (!mon)
+        them(
+          "mon",
+          (gt, k) => `Không tìm thấy ${gt.length} môn (${k} dòng): ${ds(gt)}`,
+          `Dòng ${n}: không tìm thấy môn "${r[3] ?? ""}"`,
+          (r[3] ?? "").trim() || "(trống)",
+        );
+      if (!gv)
+        them(
+          "gv",
+          (gt, k) => `Không tìm thấy ${gt.length} giáo viên (${k} dòng): ${ds(gt)}`,
+          `Dòng ${n}: không tìm thấy giáo viên "${r[4] ?? ""}"`,
+          (r[4] ?? "").trim() || "(trống)",
+        );
       if (!lop || !mon || !gv) return;
       const kL = `${thu}|${tiet}|${lop.maLop}`;
       const kG = `${thu}|${tiet}|${gv.maGiaoVien}`;
       if (oLop.has(kL))
-        loi.push(`Dòng ${n}: lớp ${lop.tenLop} trùng tiết ${tiet} ${THU_LABEL[thu]}`);
+        them(
+          "trungLop",
+          (gt, k) => `${k} dòng trùng tiết của lớp: ${ds(gt)}`,
+          `Dòng ${n}: lớp ${lop.tenLop} trùng tiết ${tiet} ${THU_LABEL[thu]}`,
+          lop.tenLop,
+        );
       if (oGV.has(kG))
-        loi.push(
+        them(
+          "trungGV",
+          (gt, k) => `${k} dòng giáo viên dạy trùng tiết: ${ds(gt)}`,
           `Dòng ${n}: ${gv.tenGiaoVien} trùng tiết ${tiet} ${THU_LABEL[thu]} (đã dạy lớp ${oGV.get(kG)})`,
+          gv.tenGiaoVien,
         );
       oLop.add(kL);
       oGV.set(kG, lop.tenLop);
       dong.push({ thu, tiet, maLop: lop.maLop, maMonHoc: mon.maMonHoc, maGiaoVien: gv.maGiaoVien });
     });
-    if (body.length === 0) loi.push("Tệp không có dòng dữ liệu.");
-    setTep({ ten, dong, loi });
+    if (body.length === 0)
+      them("rong", () => "Tệp không có dòng dữ liệu.", "Tệp không có dòng dữ liệu.");
+    setTep({
+      ten,
+      dong,
+      loi,
+      nhom: [...nhom.values()].map((x) => ({
+        tieuDe: x.tieuDe([...x.gt], x.chiTiet.length),
+        chiTiet: x.chiTiet,
+      })),
+    });
   };
 
   // TKB gần nhất của năm học (cùng danh sách lớp) làm dữ liệu mẫu / tệp mẫu.
@@ -381,7 +454,27 @@ function NhapTKBDialog({
         <div className="grid gap-3 sm:grid-cols-2">
           <DateField label="Ngày áp dụng" value={ngayApDung} onChange={setNgay} />
         </div>
+        {lops.length === 0 && (
+          <div className="flex flex-col gap-3 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm sm:flex-row sm:items-center">
+            <Lock className="size-5 shrink-0 text-warning-foreground" />
+            <div className="flex-1">
+              <p className="font-medium">Năm học {namHoc.tenNamHoc} chưa có lớp</p>
+              <p className="text-xs text-muted-foreground">
+                Cần khởi tạo năm học (kết chuyển lớp, GVCN) trước khi nhập thời khóa biểu.
+              </p>
+            </div>
+            {can("namhoc.quanly") && (
+              <Button asChild size="sm">
+                <Link to="/day-hoc/khoi-tao-nam-hoc" search={{ nam: namHoc.maNamHoc }}>
+                  <CalendarPlus className="size-4" />
+                  Khởi tạo năm học
+                </Link>
+              </Button>
+            )}
+          </div>
+        )}
         <ChonTep
+          khoa={lops.length === 0}
           tenTep={tep?.ten ?? null}
           onDoc={kiemTra}
           moTaCot={
@@ -418,13 +511,13 @@ function NhapTKBDialog({
               : undefined
           }
         />
-        {tep && <KetQuaKiemTra hopLe={tep.dong.length} loi={tep.loi} />}
+        {tep && <KetQuaKiemTra hopLe={tep.dong.length} loi={tep.loi} nhom={tep.nhom} />}
         <DialogFooter>
           <Button variant="outline" onClick={onClose}>
             Hủy
           </Button>
           <Button
-            disabled={!tep || tep.loi.length > 0 || !ngayApDung}
+            disabled={!tep || tep.loi.length > 0 || !ngayApDung || lops.length === 0}
             onClick={() => tep && onSave({ ngayApDung, tepTKB: tep.ten, dong: tep.dong })}
           >
             Lưu TKB

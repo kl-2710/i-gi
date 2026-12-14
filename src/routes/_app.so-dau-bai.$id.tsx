@@ -143,7 +143,7 @@ function SoDauBaiPage() {
   const now = new Date();
   const laGVCN = lop.maGiaoVien === me.gv.maGiaoVien && can("sotuan.xacnhan");
   const laGV = can("tietday.capnhat");
-  const gvcn = ix.gv.get(lop.maGiaoVien);
+  const gvcn = lop.maGiaoVien ? ix.gv.get(lop.maGiaoVien) : undefined;
   const nam = ix.nam.get(lop.maNamHoc)!;
 
   const macDinh =
@@ -297,7 +297,8 @@ function SoDauBaiPage() {
                 <SoBadge status={so.trangThai} />
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
-                GVCN: <span className="text-foreground">{gvcn?.tenGiaoVien}</span>
+                GVCN:{" "}
+                <span className="text-foreground">{gvcn?.tenGiaoVien ?? "Chưa phân công"}</span>
               </p>
               {so.thoiDiemXacNhanBGH && (
                 <p className="mt-0.5 text-xs text-muted-foreground">

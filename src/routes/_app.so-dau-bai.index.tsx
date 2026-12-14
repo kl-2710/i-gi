@@ -57,7 +57,10 @@ function DanhSachSo() {
       (tt === "all" || r.so.trangThai === tt) &&
       (!q ||
         r.lop.tenLop.toLowerCase().includes(q.toLowerCase()) ||
-        ix.gv.get(r.lop.maGiaoVien)?.tenGiaoVien.toLowerCase().includes(q.toLowerCase())),
+        ix.gv
+          .get(r.lop.maGiaoVien ?? "")
+          ?.tenGiaoVien.toLowerCase()
+          .includes(q.toLowerCase())),
   );
 
   const giaoVien = !can("sodaubai.xem.toantruong");
@@ -176,7 +179,7 @@ function SoCard({
           <div>
             <p className="font-semibold">Lớp {lop.tenLop}</p>
             <p className="text-xs text-muted-foreground">
-              GVCN: {ix.gv.get(lop.maGiaoVien)?.tenGiaoVien}
+              GVCN: {ix.gv.get(lop.maGiaoVien ?? "")?.tenGiaoVien ?? "Chưa phân công"}
             </p>
           </div>
         </div>

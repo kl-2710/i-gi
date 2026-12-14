@@ -117,8 +117,12 @@ CREATE TABLE lop (
   ten_lop      VARCHAR(20) NOT NULL,
   ma_khoi      VARCHAR(10) NOT NULL REFERENCES khoi (ma_khoi),
   ma_nam_hoc   VARCHAR(10) NOT NULL REFERENCES nam_hoc (ma_nam_hoc),
-  ma_giao_vien VARCHAR(10) NOT NULL REFERENCES giao_vien (ma_giao_vien),
-  UNIQUE (ma_giao_vien, ma_nam_hoc)
+  -- GVCN được để trống khi khởi tạo năm học mới (lớp 6 mới), bổ sung sau.
+  ma_giao_vien VARCHAR(10) REFERENCES giao_vien (ma_giao_vien),
+  -- Lớp năm trước được kết chuyển lên thành lớp này (6A1 năm trước → 7A1 năm nay).
+  ma_lop_truoc VARCHAR(10) REFERENCES lop (ma_lop) ON DELETE SET NULL,
+  UNIQUE (ma_giao_vien, ma_nam_hoc),
+  CONSTRAINT lop_ten_trong_nam UNIQUE (ma_nam_hoc, ten_lop)
 );
 
 CREATE TABLE mon_hoc (

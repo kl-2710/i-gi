@@ -113,7 +113,7 @@ export const COT: Record<TenBang, string[]> = {
   tuanHoc: ["maTuanHoc", "soTuan", "ngayBatDau", "ngayKetThuc", "maHocKy"],
   ngayNghi: ["maNgayNghi", "ngayNghi", "lyDo", "maNamHoc"],
   khoi: ["maKhoi", "tenKhoi"],
-  lop: ["maLop", "tenLop", "maKhoi", "maNamHoc", "maGiaoVien"],
+  lop: ["maLop", "tenLop", "maKhoi", "maNamHoc", "maGiaoVien", "maLopTruoc"],
   monHoc: ["maMonHoc", "tenMonHoc"],
   ppct: ["maPPCT", "tepPPCT", "maHocKy", "maKhoi", "maMonHoc"],
   chiTietPPCT: ["maChiTietPPCT", "soThuTuTiet", "noiDungBaiDay", "maPPCT"],

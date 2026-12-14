@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { Pencil, Plus } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { CalendarPlus, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ChiXem, Section } from "@/components/common/Card";
@@ -22,6 +22,8 @@ export const Route = createFileRoute("/_app/day-hoc/lop")({
   head: () => ({ meta: [{ title: "Khối – Lớp — THCS Khương Mai" }] }),
   component: LopPage,
 });
+
+const CHUA_PC = "__chua";
 
 type Form = { maLop?: string | undefined; tenLop: string; maKhoi: string; maGiaoVien: string };
 
@@ -62,6 +64,24 @@ function LopPage() {
         </ChiXem>
       )}
 
+      {lops.length === 0 && can("namhoc.quanly") && (
+        <div className="mb-4 flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm sm:flex-row sm:items-center">
+          <div className="flex-1">
+            <p className="font-medium">Năm học {namHoc.tenNamHoc} chưa có lớp</p>
+            <p className="text-xs text-muted-foreground">
+              Dùng trình khởi tạo để kết chuyển lớp từ năm học trước (6A1 → 7A1), giữ GVCN và chép
+              PPCT; hoặc thêm từng lớp.
+            </p>
+          </div>
+          <Button asChild>
+            <Link to="/day-hoc/khoi-tao-nam-hoc" search={{ nam: namHoc.maNamHoc }}>
+              <CalendarPlus className="size-4" />
+              Khởi tạo năm học
+            </Link>
+          </Button>
+        </div>
+      )}
+
       <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
         {db.khoi.map((k) => {
           const ds = lops.filter((l) => l.maKhoi === k.maKhoi);
@@ -81,7 +101,11 @@ function LopPage() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">
-                          {ix.gv.get(l.maGiaoVien)?.tenGiaoVien}
+                          {l.maGiaoVien ? (
+                            ix.gv.get(l.maGiaoVien)?.tenGiaoVien
+                          ) : (
+                            <span className="text-warning-foreground">Chưa phân công</span>
+                          )}
                         </p>
                         <p className="text-xs text-muted-foreground">Giáo viên chủ nhiệm</p>
                       </div>
@@ -97,7 +121,7 @@ function LopPage() {
                               maLop: l.maLop,
                               tenLop: l.tenLop,
                               maKhoi: l.maKhoi,
-                              maGiaoVien: l.maGiaoVien,
+                              maGiaoVien: l.maGiaoVien ?? "",
                             })
                           }
                         >
@@ -124,7 +148,11 @@ function LopPage() {
         description={`Năm học ${namHoc.tenNamHoc}`}
         onClose={() => setForm(null)}
         onSave={() => {
-          const r = luuLop({ ...form!, maNamHoc: namHoc.maNamHoc });
+          const r = luuLop({
+            ...form!,
+            maGiaoVien: form!.maGiaoVien || null,
+            maNamHoc: namHoc.maNamHoc,
+          });
           (r.ok ? toast.success : toast.error)(r.message);
           if (r.ok) setForm(null);
         }}
@@ -162,13 +190,14 @@ function LopPage() {
             <div className="space-y-1.5 sm:col-span-2">
               <Label>Giáo viên chủ nhiệm</Label>
               <Select
-                value={form.maGiaoVien}
-                onValueChange={(v) => setForm({ ...form, maGiaoVien: v })}
+                value={form.maGiaoVien || CHUA_PC}
+                onValueChange={(v) => setForm({ ...form, maGiaoVien: v === CHUA_PC ? "" : v })}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Chọn giáo viên" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={CHUA_PC}>Chưa phân công (bổ sung sau)</SelectItem>
                   {dsGV.map((g) => (
                     <SelectItem
                       key={g.maGiaoVien}

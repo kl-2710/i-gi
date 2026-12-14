@@ -126,10 +126,20 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
   const [maNamHoc, setMaNamHoc] = useState("");
   const [maHocKy, setMaHocKy] = useState("");
 
-  const hkMacDinh = (maNH: string, d: Database) =>
-    d.hocKy.find((h) => h.maNamHoc === maNH && h.trangThai === "Đang diễn ra")?.maHocKy ??
-    d.hocKy.filter((h) => h.maNamHoc === maNH).at(-1)?.maHocKy ??
-    "";
+  // Học kỳ mặc định của một năm học: học kỳ đang diễn ra; năm chưa bắt đầu thì học kỳ đầu tiên;
+  // năm đã qua thì học kỳ cuối.
+  const hkMacDinh = (maNH: string, d: Database) => {
+    const ds = d.hocKy
+      .filter((h) => h.maNamHoc === maNH)
+      .sort((x, y) => x.ngayBatDau.localeCompare(y.ngayBatDau));
+    const homNay = todayISO();
+    return (
+      ds.find((h) => h.ngayBatDau <= homNay && homNay <= h.ngayKetThuc)?.maHocKy ??
+      ds.find((h) => h.ngayBatDau > homNay)?.maHocKy ??
+      ds.at(-1)?.maHocKy ??
+      ""
+    );
+  };
   const chonNamMacDinh = useCallback((d: Database) => {
     const nh = d.namHoc.find((n) => n.trangThai === "Đang diễn ra") ?? d.namHoc.at(-1);
     setMaNamHoc(nh?.maNamHoc ?? "");
@@ -278,6 +288,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       themNgayNghi: tao("themNgayNghi"),
       xoaNgayNghi: tao("xoaNgayNghi"),
       luuLop: tao("luuLop"),
+      khoiTaoNamHoc: tao("khoiTaoNamHoc"),
       luuMonHoc: tao("luuMonHoc"),
       xoaMonHoc: tao("xoaMonHoc"),
       nhapPPCT: tao("nhapPPCT"),

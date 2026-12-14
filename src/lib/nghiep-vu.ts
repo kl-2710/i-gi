@@ -3,9 +3,22 @@
  * và máy chủ (kiểm tra quyền, ghi cơ sở dữ liệu). Mỗi hành động đọc dữ liệu qua `ref.current`
  * và ghi qua `commit`, kèm nhật ký thao tác và thông báo.
  */
-import { addDays, fmtDate, ketThucTiet, todayISO } from "./date";
+import { addDays, fmtDate, ketThucTiet, todayISO, trangThaiTheoNgay } from "./date";
 import { MAT_KHAU_MAC_DINH, type Database } from "./db";
 import { dieuChinhTietChuaGhi, hinhThanh, kiemTraDauVao, type KetQuaHinhThanh } from "./hinh-thanh";
+import {
+  hocKyCua,
+  keHoachPPCT,
+  kiemTraHocKy,
+  kiemTraNamHoc,
+  keHoachTuan,
+  kiemTraLop,
+  maHocKyMoi,
+  soSanhLop,
+  type HocKyDich,
+  type HocKyNhap,
+  type LopNhap,
+} from "./khoi-tao-nam-hoc";
 import { QUYEN } from "./permissions";
 import {
   buildIndex,
@@ -106,8 +119,25 @@ export interface HanhDong {
     tenLop: string;
     maKhoi: string;
     maNamHoc: string;
-    maGiaoVien: string;
+    /** Trống = chưa phân công GVCN (bổ sung sau). */
+    maGiaoVien: string | null;
   }) => KetQua;
+  /**
+   * Khởi tạo năm học mới từ năm nguồn (mục 8): tạo năm học (hoặc dùng năm đã tạo nhưng chưa có lớp),
+   * học kỳ, tuần học, lớp (kết chuyển), GVCN, chép PPCT. Ghi tất cả trong một lần; không sửa năm nguồn.
+   */
+  khoiTaoNamHoc: (f: {
+    /** Năm học đã tạo (chưa có lớp); bỏ trống để tạo năm học mới theo tên, ngày bên dưới. */
+    maNamHoc?: string | undefined;
+    tenNamHoc: string;
+    ngayBatDau: string;
+    ngayKetThuc: string;
+    /** Học kỳ mới (chỉ dùng khi năm học chưa có học kỳ nào). */
+    hocKy: HocKyNhap[];
+    maNamNguon: string;
+    lop: LopNhap[];
+    chepPPCT: boolean;
+  }) => KetQua & { maNamHoc?: string };
   luuMonHoc: (f: { maMonHoc: string; tenMonHoc: string; moi: boolean }) => KetQua;
   xoaMonHoc: (maMonHoc: string) => KetQua;
   nhapPPCT: (f: {
@@ -165,6 +195,32 @@ export function nguoiDungCua(db: Database, meId: string | null): NguoiDung | nul
   const gv = db.giaoVien.find((g) => g.maTaiKhoan === meId);
   if (!tk || !gv) return null;
   return { tk, gv, role: tk.maPhanQuyen, hoTen: gv.tenGiaoVien };
+}
+
+const tenGV = (d: Database, ma: string | null | undefined) =>
+  (ma && d.giaoVien.find((g) => g.maGiaoVien === ma)?.tenGiaoVien) || "chưa phân công";
+
+/**
+ * Đồng bộ phân quyền GVBM ↔ GVCN cho các giáo viên liên quan: giáo viên đang chủ nhiệm một lớp ở năm học
+ * hiện tại (maNamHocHienTai, tính theo ngày) dùng "GVCN kiêm GVBM", còn lại dùng "GVBM".
+ */
+function dongBoVaiTro(
+  d: Database,
+  lop: Lop[],
+  maNamHocHienTai: string,
+  lienQuan: (string | null)[],
+) {
+  const chuNhiem = new Set(
+    lop.filter((l) => l.maNamHoc === maNamHocHienTai && l.maGiaoVien).map((l) => l.maGiaoVien),
+  );
+  const xet = new Set(lienQuan.filter(Boolean));
+  return d.taiKhoan.map((t) => {
+    if (t.maPhanQuyen !== "GVBM" && t.maPhanQuyen !== "GVCN") return t;
+    const gv = d.giaoVien.find((g) => g.maTaiKhoan === t.maTaiKhoan);
+    if (!gv || !xet.has(gv.maGiaoVien)) return t;
+    const moi = chuNhiem.has(gv.maGiaoVien) ? ("GVCN" as const) : ("GVBM" as const);
+    return moi === t.maPhanQuyen ? t : { ...t, maPhanQuyen: moi };
+  });
 }
 
 export function taoNghiepVu(env: MoiTruong): HanhDong {
@@ -245,8 +301,8 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
     ghi(next);
   };
 
-  const tkCuaGV = (maGV: string) =>
-    ref.current.giaoVien.find((g) => g.maGiaoVien === maGV)?.maTaiKhoan;
+  const tkCuaGV = (maGV: string | null) =>
+    maGV ? ref.current.giaoVien.find((g) => g.maGiaoVien === maGV)?.maTaiKhoan : undefined;
   const ixNow = () => buildIndex(ref.current);
 
   // -------------------------------------------------------------- Xác thực
@@ -462,22 +518,8 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
   // -------------------------------------------------------------- Năm học, học kỳ (2.1.2 HĐ1–HĐ8)
   const luuNamHoc: HanhDong["luuNamHoc"] = (f) => {
     const d = ref.current;
-    if (!/^\d{4}-\d{4}$/.test(f.tenNamHoc))
-      return { ok: false, message: "Tên năm học theo dạng yyyy-yyyy." };
-    const [a, b] = f.tenNamHoc.split("-").map(Number);
-    if (b !== a! + 1) return { ok: false, message: "Năm kết thúc phải lớn hơn năm bắt đầu 1 năm." };
-    if (!f.ngayBatDau || !f.ngayKetThuc || f.ngayKetThuc <= f.ngayBatDau)
-      return { ok: false, message: "Ngày kết thúc phải sau ngày bắt đầu." };
-    if (d.namHoc.some((n) => n.tenNamHoc === f.tenNamHoc && n.maNamHoc !== f.maNamHoc))
-      return { ok: false, message: "Năm học đã tồn tại." };
-    if (
-      d.namHoc.some(
-        (n) =>
-          n.maNamHoc !== f.maNamHoc &&
-          !(f.ngayKetThuc < n.ngayBatDau || f.ngayBatDau > n.ngayKetThuc),
-      )
-    )
-      return { ok: false, message: "Thời gian trùng với năm học khác." };
+    const loiNam = kiemTraNamHoc(d, f);
+    if (loiNam) return { ok: false, message: loiNam };
     const today = todayISO();
     const tt =
       today < f.ngayBatDau
@@ -699,10 +741,10 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
       return { ok: false, message: "Tên lớp không khớp với khối đã chọn." };
     if (d.lop.some((l) => l.tenLop === ten && l.maNamHoc === f.maNamHoc && l.maLop !== f.maLop))
       return { ok: false, message: "Lớp đã tồn tại trong năm học." };
-    if (!f.maGiaoVien) return { ok: false, message: "Chưa chọn giáo viên chủ nhiệm." };
-    const trung = d.lop.find(
-      (l) => l.maGiaoVien === f.maGiaoVien && l.maNamHoc === f.maNamHoc && l.maLop !== f.maLop,
-    );
+    const maGV = f.maGiaoVien || null;
+    const trung =
+      maGV &&
+      d.lop.find((l) => l.maGiaoVien === maGV && l.maNamHoc === f.maNamHoc && l.maLop !== f.maLop);
     if (trung)
       return {
         ok: false,
@@ -712,14 +754,15 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
     if (nhLop && nhLop.ngayKetThuc < todayISO())
       return { ok: false, message: `Năm học ${nhLop.tenNamHoc} đã kết thúc, không sửa lớp được.` };
     const ma = f.maLop ?? `${ten}-${f.maNamHoc.slice(2)}`;
+    const cu = f.maLop ? d.lop.find((l) => l.maLop === f.maLop) : undefined;
     const row: Lop = {
+      ...cu,
       maLop: ma,
       tenLop: ten,
       maKhoi: f.maKhoi,
       maNamHoc: f.maNamHoc,
-      maGiaoVien: f.maGiaoVien,
+      maGiaoVien: maGV,
     };
-    const cu = f.maLop ? d.lop.find((l) => l.maLop === f.maLop) : undefined;
     let lop = f.maLop ? d.lop.map((l) => (l.maLop === ma ? row : l)) : [...d.lop, row];
     // Đồng bộ phân quyền: chỉ xét GVCN cũ và GVCN mới của lớp này. Giáo viên đang chủ nhiệm một lớp ở
     // năm học hiện tại (tính theo ngày, không theo trạng thái đã lưu) dùng phân quyền GVCN kiêm GVBM.
@@ -727,15 +770,7 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
     const nhHT =
       d.namHoc.find((n) => n.ngayBatDau <= homNay && homNay <= n.ngayKetThuc)?.maNamHoc ??
       f.maNamHoc;
-    const chuNhiem = new Set(lop.filter((l) => l.maNamHoc === nhHT).map((l) => l.maGiaoVien));
-    const lienQuan = new Set([f.maGiaoVien, cu?.maGiaoVien].filter(Boolean));
-    const taiKhoan = d.taiKhoan.map((t) => {
-      if (t.maPhanQuyen !== "GVBM" && t.maPhanQuyen !== "GVCN") return t;
-      const gv = d.giaoVien.find((g) => g.maTaiKhoan === t.maTaiKhoan);
-      if (!gv || !lienQuan.has(gv.maGiaoVien)) return t;
-      const moi = chuNhiem.has(gv.maGiaoVien) ? ("GVCN" as const) : ("GVBM" as const);
-      return moi === t.maPhanQuyen ? t : { ...t, maPhanQuyen: moi };
-    });
+    const taiKhoan = dongBoVaiTro(d, lop, nhHT, [maGV, cu?.maGiaoVien ?? null]);
     lop = lop.sort(
       (a, b) => a.maNamHoc.localeCompare(b.maNamHoc) || a.tenLop.localeCompare(b.tenLop),
     );
@@ -746,12 +781,170 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
         doiTuong: "LOP",
         maDoiTuong: ma,
         noiDung:
-          cu && cu.maGiaoVien !== f.maGiaoVien
-            ? `${ten} – đổi GVCN: ${d.giaoVien.find((g) => g.maGiaoVien === cu.maGiaoVien)?.tenGiaoVien} → ${d.giaoVien.find((g) => g.maGiaoVien === f.maGiaoVien)?.tenGiaoVien}`
-            : `${ten} – GVCN ${d.giaoVien.find((g) => g.maGiaoVien === f.maGiaoVien)?.tenGiaoVien}`,
+          cu && cu.maGiaoVien !== maGV
+            ? `${ten} – đổi GVCN: ${tenGV(d, cu.maGiaoVien)} → ${tenGV(d, maGV)}`
+            : `${ten} – GVCN ${tenGV(d, maGV)}`,
       },
     );
     return { ok: true, message: `Đã lưu lớp ${ten}.` };
+  };
+
+  // -------------------------------------------------------------- Khởi tạo năm học mới (mục 8)
+  const khoiTaoNamHoc: HanhDong["khoiTaoNamHoc"] = (f) => {
+    const d = ref.current;
+    const nguon = d.namHoc.find((n) => n.maNamHoc === f.maNamNguon);
+    if (!nguon) return { ok: false, message: "Chưa chọn năm học nguồn." };
+
+    // 1. Năm học đích: năm đã tạo (chưa có lớp) hoặc năm mới
+    let nam: NamHoc;
+    const moi = !f.maNamHoc;
+    if (f.maNamHoc) {
+      const x = d.namHoc.find((n) => n.maNamHoc === f.maNamHoc);
+      if (!x) return { ok: false, message: "Không tìm thấy năm học." };
+      nam = x;
+    } else {
+      const loiNam = kiemTraNamHoc(d, f);
+      if (loiNam) return { ok: false, message: loiNam };
+      const ma = `NH${f.tenNamHoc.slice(2, 4)}${f.tenNamHoc.slice(7, 9)}`;
+      if (d.namHoc.some((n) => n.maNamHoc === ma))
+        return { ok: false, message: `Mã năm học ${ma} đã tồn tại.` };
+      nam = {
+        maNamHoc: ma,
+        tenNamHoc: f.tenNamHoc,
+        ngayBatDau: f.ngayBatDau,
+        ngayKetThuc: f.ngayKetThuc,
+        trangThai: trangThaiTheoNgay(f.ngayBatDau, f.ngayKetThuc),
+      };
+    }
+    if (nam.maNamHoc === nguon.maNamHoc || nam.ngayBatDau <= nguon.ngayBatDau)
+      return { ok: false, message: "Năm học nguồn phải là năm học trước năm học mới." };
+    if (d.lop.some((l) => l.maNamHoc === nam.maNamHoc))
+      return {
+        ok: false,
+        message: `Năm học ${nam.tenNamHoc} đã có lớp. Thêm, sửa lớp ở màn hình Khối – Lớp.`,
+      };
+
+    // 2. Học kỳ: giữ học kỳ đã có; năm chưa có học kỳ thì tạo theo danh sách nhập
+    const hkCoSan = hocKyCua(d, nam.maNamHoc);
+    let hkMoi: HocKy[] = [];
+    if (!hkCoSan.length) {
+      const loiHK = kiemTraHocKy(nam, f.hocKy);
+      if (loiHK) return { ok: false, message: loiHK };
+      hkMoi = [...f.hocKy]
+        .sort((x, y) => x.ngayBatDau.localeCompare(y.ngayBatDau))
+        .map((h, i) => ({
+          maHocKy: maHocKyMoi(nam.maNamHoc, i),
+          tenHocKy: h.tenHocKy.trim(),
+          ngayBatDau: h.ngayBatDau,
+          ngayKetThuc: h.ngayKetThuc,
+          trangThai: trangThaiTheoNgay(h.ngayBatDau, h.ngayKetThuc),
+          maNamHoc: nam.maNamHoc,
+        }));
+      if (hkMoi.some((h) => d.hocKy.some((x) => x.maHocKy === h.maHocKy)))
+        return { ok: false, message: "Mã học kỳ bị trùng với dữ liệu hiện có." };
+    }
+    const hkDich: HocKyDich[] = hkCoSan.length ? hkCoSan : hkMoi;
+
+    // 3. Lớp
+    if (!f.lop.length) return { ok: false, message: "Năm học mới chưa có lớp nào." };
+    const dsLop = f.lop.map((l) => ({ ...l, tenLop: l.tenLop.trim().toUpperCase() }));
+    const loiLop = kiemTraLop(d, nguon.maNamHoc, dsLop);
+    if (loiLop.size) {
+      const [i, m] = [...loiLop.entries()][0]!;
+      return {
+        ok: false,
+        message: `Lớp ${dsLop[i]!.tenLop || `dòng ${i + 1}`}: ${m.lop ?? m.gv}`,
+      };
+    }
+    const lopMoi: Lop[] = dsLop.sort(soSanhLop).map((l) => ({
+      maLop: `${l.tenLop}-${nam.maNamHoc.slice(2)}`,
+      tenLop: l.tenLop,
+      maKhoi: l.maKhoi,
+      maNamHoc: nam.maNamHoc,
+      maGiaoVien: l.maGiaoVien || null,
+      maLopTruoc: l.maLopTruoc || null,
+    }));
+    if (lopMoi.some((l) => d.lop.some((x) => x.maLop === l.maLop)))
+      return { ok: false, message: "Mã lớp bị trùng với dữ liệu hiện có." };
+
+    // 4. Tuần học tự động cho học kỳ chưa có tuần
+    const tuanMoi = keHoachTuan(d, nam.maNamHoc, hkDich)
+      .filter((x) => !x.coSan)
+      .flatMap((x) => x.tuan);
+    if (tuanMoi.some((t) => t.soTuan > 52))
+      return { ok: false, message: "Năm học dài quá 52 tuần, kiểm tra lại ngày học kỳ." };
+
+    // 5. PPCT: chép theo học kỳ + khối + môn
+    const ppctMoi: PPCT[] = [];
+    const ctMoi: ChiTietPPCT[] = [];
+    if (f.chepPPCT) {
+      const dsMa = d.ppct.map((p) => p.maPPCT);
+      const theoPPCT = new Map<string, ChiTietPPCT[]>();
+      for (const c of d.chiTietPPCT) theoPPCT.set(c.maPPCT, [...(theoPPCT.get(c.maPPCT) ?? []), c]);
+      keHoachPPCT(d, nguon.maNamHoc, hkDich).forEach((k, i) => {
+        const maPPCT = maThu(dsMa, "PPCT", 4, i);
+        ppctMoi.push({ ...k.ppct, maPPCT, maHocKy: k.maHocKyDich });
+        for (const [j, c] of [...(theoPPCT.get(k.ppct.maPPCT) ?? [])]
+          .sort((x, y) => x.soThuTuTiet - y.soThuTuTiet)
+          .entries())
+          ctMoi.push({ ...c, maChiTietPPCT: `${maPPCT}-${j + 1}`, maPPCT });
+      });
+    }
+
+    // 6. Ghi một lần. Năm nguồn chỉ được đọc; phân quyền GVCN/GVBM đồng bộ theo năm học hiện tại.
+    const lop = [...d.lop, ...lopMoi];
+    const homNay = todayISO();
+    const namTheoNgay = [...d.namHoc, ...(moi ? [nam] : [])].find(
+      (n) => n.ngayBatDau <= homNay && homNay <= n.ngayKetThuc,
+    );
+    const taiKhoan = namTheoNgay
+      ? dongBoVaiTro(
+          d,
+          lop,
+          namTheoNgay.maNamHoc,
+          lopMoi.map((l) => l.maGiaoVien),
+        )
+      : d.taiKhoan;
+    const coGVCN = lopMoi.filter((l) => l.maGiaoVien);
+    commit(
+      {
+        ...d,
+        namHoc: moi ? [...d.namHoc, nam] : d.namHoc,
+        hocKy: [...d.hocKy, ...hkMoi],
+        tuanHoc: [...d.tuanHoc, ...tuanMoi],
+        lop,
+        ppct: [...d.ppct, ...ppctMoi],
+        chiTietPPCT: [...d.chiTietPPCT, ...ctMoi],
+        taiKhoan,
+      },
+      {
+        hanhDong: "Khởi tạo năm học",
+        doiTuong: "NAM_HOC",
+        maDoiTuong: nam.maNamHoc,
+        noiDung:
+          `${nam.tenNamHoc} từ ${nguon.tenNamHoc}: ${lopMoi.length} lớp ` +
+          `(${lopMoi.filter((l) => l.maLopTruoc).length} lớp lên, ${lopMoi.filter((l) => !l.maLopTruoc).length} lớp mới), ` +
+          `${coGVCN.length} GVCN, ${hkMoi.length} học kỳ mới, ${tuanMoi.length} tuần, ${ppctMoi.length} PPCT`,
+      },
+      coGVCN.flatMap((l) => {
+        const tk = tkCuaGV(l.maGiaoVien);
+        return tk
+          ? [
+              {
+                maTaiKhoan: tk,
+                tieuDe: `Phân công chủ nhiệm lớp ${l.tenLop}`,
+                noiDung: `Bạn được phân công chủ nhiệm lớp ${l.tenLop} năm học ${nam.tenNamHoc}.`,
+                lienKet: "/day-hoc/lop",
+              },
+            ]
+          : [];
+      }),
+    );
+    return {
+      ok: true,
+      message: `Đã khởi tạo năm học ${nam.tenNamHoc}: ${lopMoi.length} lớp, ${tuanMoi.length} tuần học, ${ppctMoi.length} PPCT.`,
+      maNamHoc: nam.maNamHoc,
+    };
   };
 
   // -------------------------------------------------------------- Môn học (BGH)
@@ -1444,6 +1637,7 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
     themNgayNghi,
     xoaNgayNghi,
     luuLop,
+    khoiTaoNamHoc,
     luuMonHoc,
     xoaMonHoc,
     nhapPPCT,

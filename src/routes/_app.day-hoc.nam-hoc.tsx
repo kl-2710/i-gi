@@ -68,10 +68,18 @@ function NamHocPage() {
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Năm học – Học kỳ" }]}
         actions={
           quanLy && (
-            <Button onClick={() => setFNH({ tenNamHoc: "", ngayBatDau: "", ngayKetThuc: "" })}>
-              <Plus className="size-4" />
-              Thêm năm học
-            </Button>
+            <>
+              <Button asChild variant="outline">
+                <Link to="/day-hoc/khoi-tao-nam-hoc" search={{ nam: undefined }}>
+                  <CalendarPlus className="size-4" />
+                  Khởi tạo năm học mới
+                </Link>
+              </Button>
+              <Button onClick={() => setFNH({ tenNamHoc: "", ngayBatDau: "", ngayKetThuc: "" })}>
+                <Plus className="size-4" />
+                Thêm năm học
+              </Button>
+            </>
           )
         }
       />

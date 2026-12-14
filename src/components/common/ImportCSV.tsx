@@ -18,7 +18,10 @@ export function ChonTep({
   onTaiMau,
   onDungMau,
   moTaCot,
+  khoa = false,
 }: {
+  /** Khóa vùng tải tệp (vd. năm học chưa có lớp). */
+  khoa?: boolean;
   tenTep: string | null;
   onDoc: (ten: string, rows: string[][]) => void;
   onTaiMau: () => void;
@@ -28,13 +31,16 @@ export function ChonTep({
   const ref = useRef<HTMLInputElement>(null);
   const [drag, setDrag] = useState(false);
   const doc = (f: File | undefined) => {
-    if (!f) return;
+    if (!f || khoa) return;
     const r = new FileReader();
     r.onload = () => onDoc(f.name, parseCSV(String(r.result ?? "")));
     r.readAsText(f, "utf-8");
   };
   return (
-    <div className="space-y-2">
+    <div
+      className={cn("space-y-2", khoa && "pointer-events-none select-none opacity-50")}
+      aria-disabled={khoa}
+    >
       <div
         onDragOver={(e) => {
           e.preventDefault();
@@ -46,7 +52,7 @@ export function ChonTep({
           setDrag(false);
           doc(e.dataTransfer.files[0]);
         }}
-        onClick={() => ref.current?.click()}
+        onClick={() => !khoa && ref.current?.click()}
         className={cn(
           "flex cursor-pointer flex-col items-center gap-2 rounded-xl border-2 border-dashed border-border px-4 py-6 text-center transition-colors hover:border-primary/50 hover:bg-primary/5",
           drag && "border-primary bg-primary/5",
@@ -64,6 +70,7 @@ export function ChonTep({
           type="file"
           accept=".csv,text/csv"
           className="hidden"
+          disabled={khoa}
           onChange={(e) => doc(e.target.files?.[0])}
         />
       </div>
@@ -90,8 +97,19 @@ export function ChonTep({
   );
 }
 
-/** Kết quả kiểm tra tệp: số dòng hợp lệ + danh sách lỗi. */
-export function KetQuaKiemTra({ hopLe, loi }: { hopLe: number; loi: string[] }) {
+/** Một nhóm lỗi cùng loại (vd. "Không tìm thấy 8 lớp: …") kèm chi tiết từng dòng. */
+export type NhomLoi = { tieuDe: string; chiTiet: string[] };
+
+/** Kết quả kiểm tra tệp: số dòng hợp lệ + danh sách lỗi (gộp theo nhóm nếu có). */
+export function KetQuaKiemTra({
+  hopLe,
+  loi,
+  nhom,
+}: {
+  hopLe: number;
+  loi: string[];
+  nhom?: NhomLoi[] | undefined;
+}) {
   return (
     <div
       className={cn(
@@ -107,13 +125,37 @@ export function KetQuaKiemTra({ hopLe, loi }: { hopLe: number; loi: string[] }) 
         )}
         {loi.length ? `Có ${loi.length} lỗi cần sửa trong tệp` : `Tệp hợp lệ: ${hopLe} dòng`}
       </p>
-      {loi.length > 0 && (
-        <ul className="mt-1.5 max-h-40 list-disc space-y-0.5 overflow-auto pl-6 text-xs text-destructive">
-          {loi.slice(0, 30).map((l, i) => (
-            <li key={i}>{l}</li>
+      {loi.length > 0 && nhom?.length ? (
+        <ul className="mt-1.5 max-h-56 space-y-1 overflow-auto text-xs text-destructive">
+          {nhom.map((g, i) => (
+            <li key={i}>
+              <details className="group rounded-md border border-destructive/20 bg-card/60">
+                <summary className="cursor-pointer list-none px-2 py-1.5 font-medium marker:hidden">
+                  <span className="mr-1 inline-block transition-transform group-open:rotate-90">
+                    ›
+                  </span>
+                  {g.tieuDe}
+                  <span className="ml-1 font-normal text-muted-foreground">· xem chi tiết</span>
+                </summary>
+                <ul className="list-disc space-y-0.5 border-t border-destructive/10 py-1.5 pl-7 pr-2">
+                  {g.chiTiet.slice(0, 200).map((c, j) => (
+                    <li key={j}>{c}</li>
+                  ))}
+                  {g.chiTiet.length > 200 && <li>… và {g.chiTiet.length - 200} dòng khác</li>}
+                </ul>
+              </details>
+            </li>
           ))}
-          {loi.length > 30 && <li>… và {loi.length - 30} lỗi khác</li>}
         </ul>
+      ) : (
+        loi.length > 0 && (
+          <ul className="mt-1.5 max-h-40 list-disc space-y-0.5 overflow-auto pl-6 text-xs text-destructive">
+            {loi.slice(0, 30).map((l, i) => (
+              <li key={i}>{l}</li>
+            ))}
+            {loi.length > 30 && <li>… và {loi.length - 30} lỗi khác</li>}
+          </ul>
+        )
       )}
     </div>
   );

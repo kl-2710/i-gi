@@ -60,6 +60,21 @@ WHERE s.trang_thai = 'Yêu cầu chỉnh sửa'
   AND NOT EXISTS (SELECT 1 FROM pham_vi_chinh_sua p WHERE p.ma_so_dau_bai = s.ma_so_dau_bai)
 ON CONFLICT DO NOTHING;
 
+-- Cập nhật 12/2026 (khởi tạo năm học mới): GVCN được để trống, lớp nhớ lớp năm trước,
+-- tên lớp không trùng trong một năm học. Chạy lại nhiều lần không sao.
+ALTER TABLE lop ALTER COLUMN ma_giao_vien DROP NOT NULL;
+ALTER TABLE lop ADD COLUMN IF NOT EXISTS ma_lop_truoc VARCHAR(10) REFERENCES lop (ma_lop) ON DELETE SET NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'lop_ten_trong_nam') THEN
+    IF EXISTS (SELECT 1 FROM lop GROUP BY ma_nam_hoc, ten_lop HAVING count(*) > 1) THEN
+      RAISE NOTICE 'Có lớp trùng tên trong cùng năm học; chưa thêm ràng buộc lop_ten_trong_nam.';
+    ELSE
+      ALTER TABLE lop ADD CONSTRAINT lop_ten_trong_nam UNIQUE (ma_nam_hoc, ten_lop);
+    END IF;
+  END IF;
+END $$;
+
 -- Bảng kỹ thuật: số phiên bản dữ liệu, tăng 1 sau mỗi lần ghi (chống ghi đè khi nhiều người thao tác cùng lúc).
 CREATE TABLE IF NOT EXISTS he_thong (
   khoa      SMALLINT PRIMARY KEY DEFAULT 1 CHECK (khoa = 1),

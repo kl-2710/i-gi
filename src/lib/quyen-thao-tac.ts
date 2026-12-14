@@ -21,6 +21,7 @@ export const QUYEN_THAO_TAC: Record<TenHanhDong, Permission | null | "khong"> = 
   xoaNgayNghi: "ngaynghi.quanly",
   luuLop: "danhmuc.quanly",
   luuMonHoc: "monhoc.quanly",
+  khoiTaoNamHoc: "namhoc.quanly",
   xoaMonHoc: "monhoc.quanly",
   nhapPPCT: "ppct.nhap",
   nhapTKB: "tkb.nhap",

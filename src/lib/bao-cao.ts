@@ -266,7 +266,7 @@ export function lapBang(
       if (!so)
         return [
           l.tenLop,
-          ix.gv.get(l.maGiaoVien)?.tenGiaoVien ?? "",
+          (l.maGiaoVien && ix.gv.get(l.maGiaoVien)?.tenGiaoVien) || "Chưa phân công",
           "",
           "",
           "",
@@ -278,7 +278,7 @@ export function lapBang(
       const s = thongKeSo(so, ix);
       return [
         l.tenLop,
-        ix.gv.get(l.maGiaoVien)?.tenGiaoVien ?? "",
+        (l.maGiaoVien && ix.gv.get(l.maGiaoVien)?.tenGiaoVien) || "Chưa phân công",
         s.daDienRa,
         s.daGhi,
         s.daXacNhan,
