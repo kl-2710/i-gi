@@ -74,7 +74,7 @@ function LopPage() {
             </p>
           </div>
           <Button asChild>
-            <Link to="/day-hoc/khoi-tao-nam-hoc" search={{ nam: namHoc.maNamHoc }}>
+            <Link to="/day-hoc/nam-hoc/khoi-tao" search={{ nam: namHoc.maNamHoc }}>
               <CalendarPlus className="size-4" />
               Khởi tạo năm học
             </Link>
