@@ -3,7 +3,6 @@ import {
   BookOpen,
   CalendarDays,
   CalendarOff,
-  CalendarPlus,
   CalendarRange,
   ClipboardList,
   FileSpreadsheet,
@@ -49,12 +48,6 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Năm học – Học kỳ",
         to: "/day-hoc/nam-hoc",
         icon: CalendarRange,
-        perms: ["namhoc.quanly"],
-      },
-      {
-        label: "Khởi tạo năm học mới",
-        to: "/day-hoc/khoi-tao-nam-hoc",
-        icon: CalendarPlus,
         perms: ["namhoc.quanly"],
       },
       {

@@ -15,7 +15,6 @@ import { Route as AppBaoCaoRouteImport } from './routes/_app.bao-cao'
 import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
 import { Route as AppNhatKyRouteImport } from './routes/_app.nhat-ky'
 import { Route as AppDayHocGiaoVienRouteImport } from './routes/_app.day-hoc.giao-vien'
-import { Route as AppDayHocKhoiTaoNamHocRouteImport } from './routes/_app.day-hoc.khoi-tao-nam-hoc'
 import { Route as AppDayHocLopRouteImport } from './routes/_app.day-hoc.lop'
 import { Route as AppDayHocMonHocRouteImport } from './routes/_app.day-hoc.mon-hoc'
 import { Route as AppDayHocNamHocRouteImport } from './routes/_app.day-hoc.nam-hoc'
@@ -28,6 +27,7 @@ import { Route as AppNguoiDungTaiKhoanRouteImport } from './routes/_app.nguoi-du
 import { Route as AppNguoiDungVaiTroRouteImport } from './routes/_app.nguoi-dung.vai-tro'
 import { Route as AppSoDauBaiIndexRouteImport } from './routes/_app.so-dau-bai.index'
 import { Route as AppSoDauBaiIdRouteImport } from './routes/_app.so-dau-bai.$id'
+import { Route as AppDayHocNamHocKhoiTaoRouteImport } from './routes/_app.day-hoc.nam-hoc_.khoi-tao'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -56,11 +56,6 @@ const AppNhatKyRoute = AppNhatKyRouteImport.update({
 const AppDayHocGiaoVienRoute = AppDayHocGiaoVienRouteImport.update({
   id: '/day-hoc/giao-vien',
   path: '/day-hoc/giao-vien',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppDayHocKhoiTaoNamHocRoute = AppDayHocKhoiTaoNamHocRouteImport.update({
-  id: '/day-hoc/khoi-tao-nam-hoc',
-  path: '/day-hoc/khoi-tao-nam-hoc',
   getParentRoute: () => AppRoute,
 } as any)
 const AppDayHocLopRoute = AppDayHocLopRouteImport.update({
@@ -123,6 +118,11 @@ const AppSoDauBaiIdRoute = AppSoDauBaiIdRouteImport.update({
   path: '/so-dau-bai/$id',
   getParentRoute: () => AppRoute,
 } as any)
+const AppDayHocNamHocKhoiTaoRoute = AppDayHocNamHocKhoiTaoRouteImport.update({
+  id: '/day-hoc/nam-hoc_/khoi-tao',
+  path: '/day-hoc/nam-hoc/khoi-tao',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -130,7 +130,6 @@ export interface FileRoutesByFullPath {
   '/dashboard': typeof AppDashboardRoute
   '/nhat-ky': typeof AppNhatKyRoute
   '/day-hoc/giao-vien': typeof AppDayHocGiaoVienRoute
-  '/day-hoc/khoi-tao-nam-hoc': typeof AppDayHocKhoiTaoNamHocRoute
   '/day-hoc/lop': typeof AppDayHocLopRoute
   '/day-hoc/mon-hoc': typeof AppDayHocMonHocRoute
   '/day-hoc/nam-hoc': typeof AppDayHocNamHocRoute
@@ -143,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/nguoi-dung/vai-tro': typeof AppNguoiDungVaiTroRoute
   '/so-dau-bai/$id': typeof AppSoDauBaiIdRoute
   '/so-dau-bai/': typeof AppSoDauBaiIndexRoute
+  '/day-hoc/nam-hoc/khoi-tao': typeof AppDayHocNamHocKhoiTaoRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -150,7 +150,6 @@ export interface FileRoutesByTo {
   '/dashboard': typeof AppDashboardRoute
   '/nhat-ky': typeof AppNhatKyRoute
   '/day-hoc/giao-vien': typeof AppDayHocGiaoVienRoute
-  '/day-hoc/khoi-tao-nam-hoc': typeof AppDayHocKhoiTaoNamHocRoute
   '/day-hoc/lop': typeof AppDayHocLopRoute
   '/day-hoc/mon-hoc': typeof AppDayHocMonHocRoute
   '/day-hoc/nam-hoc': typeof AppDayHocNamHocRoute
@@ -163,6 +162,7 @@ export interface FileRoutesByTo {
   '/nguoi-dung/vai-tro': typeof AppNguoiDungVaiTroRoute
   '/so-dau-bai/$id': typeof AppSoDauBaiIdRoute
   '/so-dau-bai': typeof AppSoDauBaiIndexRoute
+  '/day-hoc/nam-hoc/khoi-tao': typeof AppDayHocNamHocKhoiTaoRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -172,7 +172,6 @@ export interface FileRoutesById {
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/nhat-ky': typeof AppNhatKyRoute
   '/_app/day-hoc/giao-vien': typeof AppDayHocGiaoVienRoute
-  '/_app/day-hoc/khoi-tao-nam-hoc': typeof AppDayHocKhoiTaoNamHocRoute
   '/_app/day-hoc/lop': typeof AppDayHocLopRoute
   '/_app/day-hoc/mon-hoc': typeof AppDayHocMonHocRoute
   '/_app/day-hoc/nam-hoc': typeof AppDayHocNamHocRoute
@@ -185,6 +184,7 @@ export interface FileRoutesById {
   '/_app/nguoi-dung/vai-tro': typeof AppNguoiDungVaiTroRoute
   '/_app/so-dau-bai/$id': typeof AppSoDauBaiIdRoute
   '/_app/so-dau-bai/': typeof AppSoDauBaiIndexRoute
+  '/_app/day-hoc/nam-hoc_/khoi-tao': typeof AppDayHocNamHocKhoiTaoRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -194,7 +194,6 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/nhat-ky'
     | '/day-hoc/giao-vien'
-    | '/day-hoc/khoi-tao-nam-hoc'
     | '/day-hoc/lop'
     | '/day-hoc/mon-hoc'
     | '/day-hoc/nam-hoc'
@@ -207,6 +206,7 @@ export interface FileRouteTypes {
     | '/nguoi-dung/vai-tro'
     | '/so-dau-bai/$id'
     | '/so-dau-bai/'
+    | '/day-hoc/nam-hoc/khoi-tao'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -214,7 +214,6 @@ export interface FileRouteTypes {
     | '/dashboard'
     | '/nhat-ky'
     | '/day-hoc/giao-vien'
-    | '/day-hoc/khoi-tao-nam-hoc'
     | '/day-hoc/lop'
     | '/day-hoc/mon-hoc'
     | '/day-hoc/nam-hoc'
@@ -227,6 +226,7 @@ export interface FileRouteTypes {
     | '/nguoi-dung/vai-tro'
     | '/so-dau-bai/$id'
     | '/so-dau-bai'
+    | '/day-hoc/nam-hoc/khoi-tao'
   id:
     | '__root__'
     | '/'
@@ -235,7 +235,6 @@ export interface FileRouteTypes {
     | '/_app/dashboard'
     | '/_app/nhat-ky'
     | '/_app/day-hoc/giao-vien'
-    | '/_app/day-hoc/khoi-tao-nam-hoc'
     | '/_app/day-hoc/lop'
     | '/_app/day-hoc/mon-hoc'
     | '/_app/day-hoc/nam-hoc'
@@ -248,6 +247,7 @@ export interface FileRouteTypes {
     | '/_app/nguoi-dung/vai-tro'
     | '/_app/so-dau-bai/$id'
     | '/_app/so-dau-bai/'
+    | '/_app/day-hoc/nam-hoc_/khoi-tao'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -297,13 +297,6 @@ declare module '@tanstack/react-router' {
       path: '/day-hoc/giao-vien'
       fullPath: '/day-hoc/giao-vien'
       preLoaderRoute: typeof AppDayHocGiaoVienRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/day-hoc/khoi-tao-nam-hoc': {
-      id: '/_app/day-hoc/khoi-tao-nam-hoc'
-      path: '/day-hoc/khoi-tao-nam-hoc'
-      fullPath: '/day-hoc/khoi-tao-nam-hoc'
-      preLoaderRoute: typeof AppDayHocKhoiTaoNamHocRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/day-hoc/lop': {
@@ -390,6 +383,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSoDauBaiIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/day-hoc/nam-hoc_/khoi-tao': {
+      id: '/_app/day-hoc/nam-hoc_/khoi-tao'
+      path: '/day-hoc/nam-hoc/khoi-tao'
+      fullPath: '/day-hoc/nam-hoc/khoi-tao'
+      preLoaderRoute: typeof AppDayHocNamHocKhoiTaoRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
@@ -398,7 +398,6 @@ interface AppRouteChildren {
   AppDashboardRoute: typeof AppDashboardRoute
   AppNhatKyRoute: typeof AppNhatKyRoute
   AppDayHocGiaoVienRoute: typeof AppDayHocGiaoVienRoute
-  AppDayHocKhoiTaoNamHocRoute: typeof AppDayHocKhoiTaoNamHocRoute
   AppDayHocLopRoute: typeof AppDayHocLopRoute
   AppDayHocMonHocRoute: typeof AppDayHocMonHocRoute
   AppDayHocNamHocRoute: typeof AppDayHocNamHocRoute
@@ -411,6 +410,7 @@ interface AppRouteChildren {
   AppNguoiDungVaiTroRoute: typeof AppNguoiDungVaiTroRoute
   AppSoDauBaiIdRoute: typeof AppSoDauBaiIdRoute
   AppSoDauBaiIndexRoute: typeof AppSoDauBaiIndexRoute
+  AppDayHocNamHocKhoiTaoRoute: typeof AppDayHocNamHocKhoiTaoRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -418,7 +418,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppDashboardRoute: AppDashboardRoute,
   AppNhatKyRoute: AppNhatKyRoute,
   AppDayHocGiaoVienRoute: AppDayHocGiaoVienRoute,
-  AppDayHocKhoiTaoNamHocRoute: AppDayHocKhoiTaoNamHocRoute,
   AppDayHocLopRoute: AppDayHocLopRoute,
   AppDayHocMonHocRoute: AppDayHocMonHocRoute,
   AppDayHocNamHocRoute: AppDayHocNamHocRoute,
@@ -431,6 +430,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppNguoiDungVaiTroRoute: AppNguoiDungVaiTroRoute,
   AppSoDauBaiIdRoute: AppSoDauBaiIdRoute,
   AppSoDauBaiIndexRoute: AppSoDauBaiIndexRoute,
+  AppDayHocNamHocKhoiTaoRoute: AppDayHocNamHocKhoiTaoRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

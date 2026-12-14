@@ -53,7 +53,7 @@ import {
 } from "@/lib/khoi-tao-nam-hoc";
 import { cn } from "@/lib/utils";
 
-export const Route = createFileRoute("/_app/day-hoc/khoi-tao-nam-hoc")({
+export const Route = createFileRoute("/_app/day-hoc/nam-hoc_/khoi-tao")({
   validateSearch: (s: Record<string, unknown>) => ({
     nam: typeof s["nam"] === "string" ? (s["nam"] as string) : undefined,
   }),
@@ -81,7 +81,11 @@ function KhoiTaoNamHocPage() {
     <div>
       <PageHeader
         title="Khởi tạo năm học mới"
-        crumbs={[{ label: "Thiết lập dạy học" }, { label: "Khởi tạo năm học mới" }]}
+        crumbs={[
+          { label: "Thiết lập dạy học" },
+          { label: "Năm học – Học kỳ", to: "/day-hoc/nam-hoc" },
+          { label: "Khởi tạo năm học mới" },
+        ]}
         showContext={false}
       />
       {coNguon ? (
