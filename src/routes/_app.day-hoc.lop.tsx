@@ -6,7 +6,6 @@ import { PageHeader } from "@/components/common/PageHeader";
 import { ChiXem, Section } from "@/components/common/Card";
 import { ActionDialog } from "@/components/common/ActionDialog";
 import { FormDialog } from "@/components/common/FormDialog";
-import { SoBadge } from "@/components/common/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -94,7 +93,6 @@ function LopPage() {
             <Section key={k.maKhoi} title={k.tenKhoi} description={`${ds.length} lớp`}>
               <ul className="divide-y divide-border">
                 {ds.map((l) => {
-                  const so = ix.soByLop.get(l.maLop);
                   return (
                     <li key={l.maLop} className="flex items-center gap-3 px-4 py-3">
                       <div className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-brand text-sm font-bold text-brand-foreground">
@@ -109,12 +107,6 @@ function LopPage() {
                           )}
                         </p>
                         <p className="text-xs text-muted-foreground">Giáo viên chủ nhiệm</p>
-                        {so && (
-                          <p className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                            Sổ đầu bài:
-                            <SoBadge status={so.trangThai} />
-                          </p>
-                        )}
                       </div>
                       {suaDuoc && (
                         <Button
