@@ -379,7 +379,7 @@ function SoDauBaiPage() {
           <Stat
             label="Tiết chưa xác nhận"
             value={`${chuaXN}/${daDienRa.length}`}
-            hint="trên số tiết đã diễn ra · bấm để lọc"
+            hint="trên số tiết đã diễn ra"
             progress={daDienRa.length ? (chuaXN / daDienRa.length) * 100 : 0}
             tone={chuaXN ? "warning" : undefined}
             active={locThe.has("chuaXN")}
@@ -388,7 +388,7 @@ function SoDauBaiPage() {
           <Stat
             label="Tuần chưa được xác nhận"
             value={`${tuanChuaXN.size}/${tuanHet.length}`}
-            hint="trên số tuần đã kết thúc · bấm để lọc"
+            hint="trên số tuần đã kết thúc"
             progress={tuanHet.length ? (tuanChuaXN.size / tuanHet.length) * 100 : 0}
             tone={tuanChuaXN.size ? "warning" : undefined}
             active={locThe.has("tuanChuaXN")}
@@ -397,7 +397,7 @@ function SoDauBaiPage() {
           <Stat
             label="Tiết chờ chỉnh sửa"
             value={String(choSua)}
-            hint="GVBM cần sửa và xác nhận lại · bấm để lọc"
+            hint="GVBM cần sửa và xác nhận lại"
             tone={choSua ? "warning" : undefined}
             active={locThe.has("choSua")}
             onClick={() => batTatThe("choSua")}
@@ -405,7 +405,7 @@ function SoDauBaiPage() {
           <Stat
             label="Đề nghị chỉnh sửa"
             value={String(deNghi)}
-            hint="chờ GVCN xử lý · bấm để lọc"
+            hint="chờ GVCN xử lý"
             tone={deNghi ? "info" : undefined}
             active={locThe.has("deNghi")}
             onClick={() => batTatThe("deNghi")}
@@ -869,6 +869,7 @@ function Stat({
       type="button"
       onClick={onClick}
       aria-pressed={active}
+      title={active ? "Bỏ lọc theo ô này" : "Lọc danh sách tiết theo ô này"}
       className={cn(
         "rounded-xl border border-border bg-card p-4 text-left shadow-card transition hover:border-primary/50 hover:bg-muted/30",
         tone === "warning" && "border-warning/40",
