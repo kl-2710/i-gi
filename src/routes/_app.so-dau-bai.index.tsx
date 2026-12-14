@@ -170,7 +170,7 @@ function SoCard({
     >
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-center gap-3">
-          <div className="flex size-11 items-center justify-center rounded-lg bg-navy text-sm font-bold text-navy-foreground">
+          <div className="flex size-11 items-center justify-center rounded-lg bg-brand text-sm font-bold text-brand-foreground">
             {lop.tenLop}
           </div>
           <div>

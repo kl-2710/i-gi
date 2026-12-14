@@ -173,10 +173,10 @@ function PhanQuyenPage() {
             </thead>
             {nhom.map((n) => (
               <tbody key={n} className="divide-y divide-border border-t border-border">
-                <tr className="bg-navy/5">
+                <tr className="bg-brand/5">
                   <td
                     colSpan={1 + ROLES.length}
-                    className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-navy dark:text-foreground"
+                    className="px-4 py-2 text-xs font-semibold uppercase tracking-wide text-brand dark:text-foreground"
                   >
                     {n}
                   </td>

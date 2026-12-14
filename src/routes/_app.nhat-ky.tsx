@@ -191,9 +191,9 @@ function NhatKyPage() {
                   )}
                 </Td>
                 <Td>
-                  <Pill tone="navy">{n.hanhDong}</Pill>
+                  <Pill tone="brand">{n.hanhDong}</Pill>
                 </Td>
-                <Td className="font-mono text-[11px] text-muted-foreground">
+                <Td className="tabular-nums text-[11px] text-muted-foreground">
                   {n.doiTuong}
                   <br />
                   {n.maDoiTuong}

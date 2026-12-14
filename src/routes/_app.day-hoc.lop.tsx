@@ -76,7 +76,7 @@ function LopPage() {
                   const so = ix.soByLop.get(l.maLop);
                   return (
                     <li key={l.maLop} className="flex items-center gap-3 px-4 py-3">
-                      <div className="flex size-10 items-center justify-center rounded-lg bg-navy text-sm font-bold text-navy-foreground">
+                      <div className="flex size-10 items-center justify-center rounded-lg bg-brand text-sm font-bold text-brand-foreground">
                         {l.tenLop}
                       </div>
                       <div className="min-w-0 flex-1">
