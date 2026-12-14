@@ -34,6 +34,7 @@ function LopPage() {
   const suaDuoc = quanLy && namHoc.trangThai !== "Đã kết thúc";
   const [form, setForm] = useState<Form | null>(null);
   const [xoa, setXoa] = useState<Lop | null>(null);
+  const tenGVCN = (ma: string | null) => (ma && ix.gv.get(ma)?.tenGiaoVien) || "Chưa phân công";
   const xoaSo = xoa ? ix.soByLop.get(xoa.maLop) : undefined;
   const xoaTKB = xoa ? db.chiTietTKB.filter((c) => c.maLop === xoa.maLop).length : 0;
   const lops = useMemo(
@@ -86,7 +87,7 @@ function LopPage() {
         </div>
       )}
 
-      <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
+      <div className="grid gap-4 lg:grid-cols-2">
         {db.khoi.map((k) => {
           const ds = lops.filter((l) => l.maKhoi === k.maKhoi);
           return (
@@ -99,45 +100,53 @@ function LopPage() {
                         {l.tenLop}
                       </div>
                       <div className="min-w-0 flex-1">
-                        <p className="text-sm font-medium">
+                        <p
+                          className="truncate whitespace-nowrap text-sm font-medium"
+                          title={tenGVCN(l.maGiaoVien)}
+                        >
                           {l.maGiaoVien ? (
                             ix.gv.get(l.maGiaoVien)?.tenGiaoVien
                           ) : (
                             <span className="text-warning-foreground">Chưa phân công</span>
                           )}
                         </p>
-                        <p className="text-xs text-muted-foreground">Giáo viên chủ nhiệm</p>
+                        <p className="truncate whitespace-nowrap text-xs text-muted-foreground">
+                          Giáo viên chủ nhiệm
+                        </p>
                       </div>
-                      {suaDuoc && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={`Sửa lớp ${l.tenLop}`}
-                          title="Sửa lớp, đổi giáo viên chủ nhiệm"
-                          onClick={() =>
-                            setForm({
-                              maLop: l.maLop,
-                              tenLop: l.tenLop,
-                              maKhoi: l.maKhoi,
-                              maGiaoVien: l.maGiaoVien ?? "",
-                            })
-                          }
-                        >
-                          <Pencil className="size-4" />
-                        </Button>
-                      )}
-                      {suaDuoc && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          className="text-muted-foreground hover:text-destructive"
-                          aria-label={`Xóa lớp ${l.tenLop}`}
-                          title="Xóa lớp"
-                          onClick={() => setXoa(l)}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
-                      )}
+                      <div className="flex shrink-0 items-center">
+                        {suaDuoc && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8"
+                            aria-label={`Sửa lớp ${l.tenLop}`}
+                            title="Sửa lớp, đổi giáo viên chủ nhiệm"
+                            onClick={() =>
+                              setForm({
+                                maLop: l.maLop,
+                                tenLop: l.tenLop,
+                                maKhoi: l.maKhoi,
+                                maGiaoVien: l.maGiaoVien ?? "",
+                              })
+                            }
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                        )}
+                        {suaDuoc && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-8 text-muted-foreground hover:text-destructive"
+                            aria-label={`Xóa lớp ${l.tenLop}`}
+                            title="Xóa lớp"
+                            onClick={() => setXoa(l)}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        )}
+                      </div>
                     </li>
                   );
                 })}
