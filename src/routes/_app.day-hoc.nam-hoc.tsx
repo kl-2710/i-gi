@@ -40,13 +40,19 @@ function NamHocPage() {
   const [fHK, setFHK] = useState<FormHK | null>(null);
 
   const dsNam = [...db.namHoc].sort((a, b) => b.ngayBatDau.localeCompare(a.ngayBatDau));
-  const nam = db.namHoc.find((n) => n.maNamHoc === chon) ?? dsNam[0]!;
+  const nam = db.namHoc.find((n) => n.maNamHoc === chon) ?? dsNam[0];
   const dsHK = db.hocKy
-    .filter((h) => h.maNamHoc === nam.maNamHoc)
+    .filter((h) => h.maNamHoc === nam?.maNamHoc)
     .sort((a, b) => a.ngayBatDau.localeCompare(b.ngayBatDau));
+  // Từ năm thứ hai, năm học mới chỉ mở bằng "Khởi tạo năm học mới" (kết chuyển lớp, GVCN, PPCT).
+  // "Thêm năm học" chỉ dùng khi hệ thống chưa có lớp nào (lần thiết lập đầu tiên); "Thêm học kỳ" chỉ
+  // dùng cho năm học chưa có lớp. Nút sửa năm học, học kỳ luôn giữ.
+  const caiDatDau = db.lop.length === 0;
+  const themHK = quanLy && !!nam && !db.lop.some((l) => l.maNamHoc === nam.maNamHoc);
 
   /** Mẫu thêm học kỳ: HK I bắt đầu cùng năm học; HK II kết thúc cùng năm học (và bắt đầu sau HK I). */
   const ngayMacDinh = (ten: string) => {
+    if (!nam) return { ngayBatDau: "", ngayKetThuc: "" };
     const hk1 = dsHK.find((h) => h.tenHocKy === "Học kỳ I");
     if (ten === "Học kỳ I") return { ngayBatDau: nam.ngayBatDau, ngayKetThuc: "" };
     if (ten === "Học kỳ II")
@@ -58,7 +64,7 @@ function NamHocPage() {
   };
   const hocKyMoi = (): FormHK => {
     const ten = dsHK.some((h) => h.tenHocKy === "Học kỳ I") ? "Học kỳ II" : "Học kỳ I";
-    return { tenHocKy: ten, ...ngayMacDinh(ten), maNamHoc: nam.maNamHoc };
+    return { tenHocKy: ten, ...ngayMacDinh(ten), maNamHoc: nam?.maNamHoc ?? "" };
   };
 
   return (
@@ -67,27 +73,30 @@ function NamHocPage() {
         title="Năm học – Học kỳ"
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Năm học – Học kỳ" }]}
         actions={
-          quanLy && (
-            <>
-              <Button
-                variant="outline"
-                onClick={() => setFNH({ tenNamHoc: "", ngayBatDau: "", ngayKetThuc: "" })}
-              >
-                <Plus className="size-4" />
-                Thêm năm học
-              </Button>
-              <Button asChild>
-                <Link to="/day-hoc/nam-hoc/khoi-tao" search={{ nam: undefined }}>
-                  <CalendarPlus className="size-4" />
-                  Khởi tạo năm học mới
-                </Link>
-              </Button>
-            </>
-          )
+          quanLy &&
+          (caiDatDau ? (
+            <Button onClick={() => setFNH({ tenNamHoc: "", ngayBatDau: "", ngayKetThuc: "" })}>
+              <Plus className="size-4" />
+              Thêm năm học
+            </Button>
+          ) : (
+            <Button asChild>
+              <Link to="/day-hoc/nam-hoc/khoi-tao" search={{ nam: undefined }}>
+                <CalendarPlus className="size-4" />
+                Khởi tạo năm học mới
+              </Link>
+            </Button>
+          ))
         }
       />
       {!quanLy && (
         <ChiXem>Bạn chỉ được xem. Ban Giám hiệu cập nhật thông tin năm học, học kỳ.</ChiXem>
+      )}
+      {quanLy && caiDatDau && (
+        <ChiXem>
+          Thiết lập lần đầu: thêm năm học đầu tiên, học kỳ, rồi tạo lớp ở màn hình Khối – Lớp. Từ
+          năm sau, năm học mới được mở bằng nút “Khởi tạo năm học mới” (kết chuyển lớp, GVCN, PPCT).
+        </ChiXem>
       )}
 
       <div className="grid gap-6 xl:grid-cols-[1fr_1.2fr]">
@@ -98,11 +107,11 @@ function NamHocPage() {
                 key={n.maNamHoc}
                 className={cn(
                   "cursor-pointer transition-colors",
-                  n.maNamHoc === nam.maNamHoc
+                  n.maNamHoc === nam?.maNamHoc
                     ? "bg-success/15 shadow-[inset_3px_0_0_var(--color-success)] hover:bg-success/20"
                     : "hover:bg-muted/40",
                 )}
-                aria-selected={n.maNamHoc === nam.maNamHoc}
+                aria-selected={n.maNamHoc === nam?.maNamHoc}
                 onClick={() => setChon(n.maNamHoc)}
               >
                 <Td className="font-medium">{n.tenNamHoc}</Td>
@@ -133,10 +142,10 @@ function NamHocPage() {
         </Section>
 
         <Section
-          title={`Học kỳ của năm học ${nam.tenNamHoc}`}
+          title={nam ? `Học kỳ của năm học ${nam.tenNamHoc}` : "Học kỳ"}
           description="Học kỳ phải nằm trong năm học và không trùng thời gian với học kỳ khác."
           actions={
-            quanLy && (
+            themHK && (
               <Button size="sm" onClick={() => setFHK(hocKyMoi())}>
                 <CalendarPlus className="size-4" />
                 Thêm học kỳ
@@ -186,7 +195,9 @@ function NamHocPage() {
             })}
             {dsHK.length === 0 && (
               <tr>
-                <Td className="py-8 text-center text-muted-foreground">Năm học chưa có học kỳ.</Td>
+                <Td className="py-8 text-center text-muted-foreground">
+                  {nam ? "Năm học chưa có học kỳ." : "Chưa có năm học."}
+                </Td>
               </tr>
             )}
           </SimpleTable>
