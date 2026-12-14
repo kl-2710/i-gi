@@ -152,10 +152,10 @@ function PPCTPageInner({ hocKy }: { hocKy: HocKy }) {
                   Đã dùng để hình thành tiết dạy
                 </Pill>
               )}
-              {quanLy && !(daChon && daDung.has(daChon.maPPCT)) && (
+              {quanLy && (
                 <Button size="sm" variant="outline" onClick={() => setNhap(chon)}>
                   <FileUp className="size-4" />
-                  {daChon ? "Nhập lại" : "Nhập PPCT"}
+                  {daChon ? (daDung.has(daChon.maPPCT) ? "Thay PPCT" : "Nhập lại") : "Nhập PPCT"}
                 </Button>
               )}
             </>
@@ -214,6 +214,11 @@ function NhapPPCTDialog({
   const { db, ix } = useApp();
   const [maKhoi, setKhoi] = useState(init.maKhoi);
   const [maMonHoc, setMon] = useState(init.maMonHoc);
+  const ppctCu = db.ppct.find(
+    (p) => p.maHocKy === hocKy.maHocKy && p.maKhoi === maKhoi && p.maMonHoc === maMonHoc,
+  );
+  const daDungPPCT =
+    !!ppctCu && db.tietDay.some((t) => ix.ctPPCT.get(t.maChiTietPPCT)?.maPPCT === ppctCu.maPPCT);
   const [tep, setTep] = useState<{ ten: string; dong: Dong[]; loi: string[] } | null>(null);
   const soTuan = db.tuanHoc.filter((t) => t.maHocKy === hocKy.maHocKy).length || 18;
   const tenMon = ix.mon.get(maMonHoc)?.tenMonHoc ?? "";
@@ -266,7 +271,7 @@ function NhapPPCTDialog({
             Nhập phân phối chương trình
           </DialogTitle>
           <DialogDescription>
-            {hocKy.tenHocKy}. Nếu khối – môn đã có PPCT chưa dùng, tệp mới sẽ thay thế bản cũ.
+            {hocKy.tenHocKy}. Nếu khối – môn đã có PPCT, tệp mới sẽ thay thế bản cũ.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -301,6 +306,17 @@ function NhapPPCTDialog({
             </Select>
           </div>
         </div>
+        {daDungPPCT && (
+          <div className="rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
+            <p className="font-medium">PPCT này đã được dùng để hình thành tiết dạy</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-5 text-xs text-muted-foreground">
+              <li>
+                Tiết đã ghi sổ, đã xác nhận: giữ nguyên nội dung bài cũ (đúng với bài đã dạy).
+              </li>
+              <li>Các tiết chưa ghi: chuyển sang nội dung PPCT mới theo số thứ tự tiết.</li>
+            </ul>
+          </div>
+        )}
         <ChonTep
           tenTep={tep?.ten ?? null}
           onDoc={kiemTra}
