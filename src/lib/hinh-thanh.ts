@@ -219,3 +219,88 @@ export function dieuChinhTietChuaGhi(db: Database, maHocKy: string, seq: { n: nu
   if (!daHinhThanh) return { db, daDieuChinh: false };
   return { db: hinhThanh(db, maHocKy, seq).db, daDieuChinh: true };
 }
+
+/**
+ * So sánh các tiết "Chưa ghi" của một học kỳ trước và sau khi cập nhật (hình thành lại):
+ * số tiết thêm, bỏ, đổi (khác nội dung PPCT, TKB hoặc giáo viên). Tiết đã ghi, đã xác nhận không đổi.
+ */
+export function soSanhTietChuaGhi(truoc: Database, sau: Database, maHocKy: string) {
+  const tuan = new Set(truoc.tuanHoc.filter((t) => t.maHocKy === maHocKy).map((t) => t.maTuanHoc));
+  const cua = (d: Database) => {
+    const st = new Set(
+      d.soDauBaiTuan.filter((s) => tuan.has(s.maTuanHoc)).map((s) => s.maSoDauBaiTuan),
+    );
+    return new Map(
+      d.tietDay
+        .filter((t) => st.has(t.maSoDauBaiTuan) && t.trangThai === "Chưa ghi")
+        .map((t) => [t.maTietDay, t]),
+    );
+  };
+  const a = cua(truoc);
+  const b = cua(sau);
+  const ndA = new Map(truoc.chiTietPPCT.map((c) => [c.maChiTietPPCT, c.noiDungBaiDay]));
+  const ndB = new Map(sau.chiTietPPCT.map((c) => [c.maChiTietPPCT, c.noiDungBaiDay]));
+  let them = 0;
+  let bo = 0;
+  let doi = 0;
+  for (const [ma, t] of b) {
+    const cu = a.get(ma);
+    if (!cu) them++;
+    else if (
+      cu.maChiTietPPCT !== t.maChiTietPPCT ||
+      ndA.get(cu.maChiTietPPCT) !== ndB.get(t.maChiTietPPCT) ||
+      cu.maChiTietTKB !== t.maChiTietTKB ||
+      cu.maGiaoVien !== t.maGiaoVien ||
+      cu.ngayDay !== t.ngayDay
+    )
+      doi++;
+  }
+  for (const ma of a.keys()) if (!b.has(ma)) bo++;
+  return { them, bo, doi, tong: them + bo + doi };
+}
+
+/**
+ * Thay PPCT đã dùng để hình thành tiết dạy (Bộ đổi chương trình giữa chừng):
+ * - Tiết PPCT đã có tiết dạy ghi sổ / xác nhận / chờ chỉnh sửa: giữ nguyên nội dung cũ (lịch sử đã dạy).
+ * - Các tiết PPCT còn lại: lấy nội dung mới; tiết thừa của bản cũ (chưa dùng) bị bỏ.
+ * Sau đó các tiết "Chưa ghi" của học kỳ được hình thành lại theo PPCT mới.
+ */
+export function thayPPCTDaDung(
+  db: Database,
+  maPPCT: string,
+  dong: { soThuTuTiet: number; noiDungBaiDay: string }[],
+) {
+  const daDay = new Set(
+    db.tietDay.filter((t) => t.trangThai !== "Chưa ghi").map((t) => t.maChiTietPPCT),
+  );
+  const cu = new Map(
+    db.chiTietPPCT.filter((c) => c.maPPCT === maPPCT).map((c) => [c.soThuTuTiet, c]),
+  );
+  const moi = new Map(dong.map((r) => [r.soThuTuTiet, r.noiDungBaiDay]));
+  const dsMa = new Set(db.chiTietPPCT.map((c) => c.maChiTietPPCT));
+  const maMoi = (n: number) => {
+    let m = `${maPPCT}-${n}`;
+    for (let k = 2; dsMa.has(m); k++) m = `${maPPCT}-${n}.${k}`;
+    dsMa.add(m);
+    return m;
+  };
+  const giuCu: number[] = [];
+  const ct: Database["chiTietPPCT"] = [];
+  for (const n of [...new Set([...cu.keys(), ...moi.keys()])].sort((x, y) => x - y)) {
+    const c = cu.get(n);
+    const nd = moi.get(n);
+    if (c && daDay.has(c.maChiTietPPCT)) {
+      if (nd !== undefined && nd !== c.noiDungBaiDay) giuCu.push(n);
+      ct.push(c);
+    } else if (nd !== undefined)
+      ct.push(
+        c
+          ? { ...c, noiDungBaiDay: nd }
+          : { maChiTietPPCT: maMoi(n), soThuTuTiet: n, noiDungBaiDay: nd, maPPCT },
+      );
+  }
+  return {
+    chiTietPPCT: [...db.chiTietPPCT.filter((c) => c.maPPCT !== maPPCT), ...ct],
+    giuCu,
+  };
+}

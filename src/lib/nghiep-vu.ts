@@ -5,7 +5,14 @@
  */
 import { addDays, fmtDate, ketThucTiet, todayISO, trangThaiTheoNgay } from "./date";
 import { MAT_KHAU_MAC_DINH, type Database } from "./db";
-import { dieuChinhTietChuaGhi, hinhThanh, kiemTraDauVao, type KetQuaHinhThanh } from "./hinh-thanh";
+import {
+  dieuChinhTietChuaGhi,
+  hinhThanh,
+  kiemTraDauVao,
+  soSanhTietChuaGhi,
+  thayPPCTDaDung,
+  type KetQuaHinhThanh,
+} from "./hinh-thanh";
 import {
   hocKyCua,
   keHoachPPCT,
@@ -199,6 +206,18 @@ export function nguoiDungCua(db: Database, meId: string | null): NguoiDung | nul
   const gv = db.giaoVien.find((g) => g.maTaiKhoan === meId);
   if (!tk || !gv) return null;
   return { tk, gv, role: tk.maPhanQuyen, hoTen: gv.tenGiaoVien };
+}
+
+/** [1,2,3,7,8] → "tiết 1–3, 7–8". */
+function khoangSo(ds: number[]) {
+  const out: string[] = [];
+  for (let i = 0; i < ds.length;) {
+    let j = i;
+    while (j + 1 < ds.length && ds[j + 1] === ds[j]! + 1) j++;
+    out.push(i === j ? `${ds[i]}` : `${ds[i]}–${ds[j]}`);
+    i = j + 1;
+  }
+  return `tiết ${out.join(", ")}`;
 }
 
 const tenGV = (d: Database, ma: string | null | undefined) =>
@@ -1115,11 +1134,30 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
       (p) => p.maHocKy === f.maHocKy && p.maKhoi === f.maKhoi && p.maMonHoc === f.maMonHoc,
     );
     const ctMap = new Map(d.chiTietPPCT.map((c) => [c.maChiTietPPCT, c.maPPCT]));
-    if (cu && d.tietDay.some((t) => ctMap.get(t.maChiTietPPCT) === cu.maPPCT))
-      return {
-        ok: false,
-        message: "PPCT này đã được dùng để hình thành tiết dạy, không thể thay thế.",
+    if (cu && d.tietDay.some((t) => ctMap.get(t.maChiTietPPCT) === cu.maPPCT)) {
+      // PPCT đã dùng để hình thành tiết dạy: giữ tiết PPCT đã dạy, cập nhật phần còn lại và các tiết "Chưa ghi".
+      const { chiTietPPCT, giuCu } = thayPPCTDaDung(d, cu.maPPCT, f.dong);
+      let next: Database = {
+        ...d,
+        ppct: d.ppct.map((p) => (p.maPPCT === cu.maPPCT ? { ...p, tepPPCT: f.tepPPCT } : p)),
+        chiTietPPCT,
       };
+      next = dieuChinhTietChuaGhi(next, f.maHocKy, { n: 0 }).db;
+      const ss = soSanhTietChuaGhi(d, next, f.maHocKy);
+      const daDay = giuCu.length
+        ? ` Giữ nội dung cũ cho ${giuCu.length} tiết PPCT đã dạy (${khoangSo(giuCu)}).`
+        : "";
+      commit(next, {
+        hanhDong: "Thay PPCT đã hình thành tiết dạy",
+        doiTuong: "PPCT",
+        maDoiTuong: cu.maPPCT,
+        noiDung: `${f.tepPPCT}: ${f.dong.length} tiết; cập nhật ${ss.tong} tiết chưa ghi; giữ ${giuCu.length} tiết PPCT đã dạy`,
+      });
+      return {
+        ok: true,
+        message: `Đã thay PPCT (${f.dong.length} tiết) và cập nhật ${ss.tong} tiết chưa ghi.${daDay}`,
+      };
+    }
     const maPPCT =
       cu?.maPPCT ??
       maMoi(
@@ -1199,6 +1237,19 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
     if (kt.khongKhop.length) return { ok: false, message: "PPCT và TKB chưa khớp.", kiemTra: kt };
     const { db: next, kq } = hinhThanh(d, maHK, { n: 0 });
     const hk = d.hocKy.find((h) => h.maHocKy === maHK)!;
+    const tuanHK = new Set(d.tuanHoc.filter((t) => t.maHocKy === maHK).map((t) => t.maTuanHoc));
+    const capNhat = d.soDauBaiTuan.some((s) => tuanHK.has(s.maTuanHoc));
+    if (capNhat) {
+      // Học kỳ đã hình thành: chỉ cập nhật các tiết "Chưa ghi" theo dữ liệu hiện tại.
+      const ss = soSanhTietChuaGhi(d, next, maHK);
+      commit(next, {
+        hanhDong: "Cập nhật tiết chưa ghi",
+        doiTuong: "HOC_KY",
+        maDoiTuong: maHK,
+        noiDung: `${hk.tenHocKy}: thêm ${ss.them}, bỏ ${ss.bo}, đổi ${ss.doi} tiết chưa ghi; ${kq.soSo} sổ mới`,
+      });
+      return { ...kq, message: `Đã cập nhật ${ss.tong} tiết chưa ghi.` };
+    }
     commit(next, {
       hanhDong: "Hình thành tiết dạy",
       doiTuong: "HOC_KY",

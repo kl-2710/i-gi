@@ -27,7 +27,12 @@ import { ChuaCoHocKy } from "@/components/common/States";
 import type { HocKy } from "@/lib/types";
 import { useApp } from "@/lib/app-state";
 import { fmtDate } from "@/lib/date";
-import { kiemTraDauVao, type KetQuaHinhThanh } from "@/lib/hinh-thanh";
+import {
+  hinhThanh,
+  kiemTraDauVao,
+  soSanhTietChuaGhi,
+  type KetQuaHinhThanh,
+} from "@/lib/hinh-thanh";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/day-hoc/sinh-so-dau-bai")({
@@ -68,6 +73,15 @@ function HinhThanhPageInner({ hocKy }: { hocKy: HocKy }) {
     (n) => n.ngayNghi >= hocKy.ngayBatDau && n.ngayNghi <= hocKy.ngayKetThuc,
   );
   const san = kt.thieu.length === 0 && kt.khongKhop.length === 0;
+  // Xem trước khi cập nhật: chạy thử trên bản sao dữ liệu để biết bao nhiêu tiết "Chưa ghi" sẽ thay đổi.
+  const xemTruoc = useMemo(
+    () =>
+      xacNhan && daHinhThanh && san
+        ? soSanhTietChuaGhi(db, hinhThanh(db, maHK, { n: 0 }).db, maHK)
+        : null,
+    [xacNhan, daHinhThanh, san, db, maHK],
+  );
+  const soDaGhi = tiets.filter((t) => t.trangThai !== "Chưa ghi").length;
 
   const buoc = [
     {
@@ -225,7 +239,7 @@ function HinhThanhPageInner({ hocKy }: { hocKy: HocKy }) {
           {quanLy && (
             <Button size="lg" disabled={!san} onClick={() => setXacNhan(true)}>
               <Sparkles className="size-4" />
-              {daHinhThanh ? "Hình thành lại tiết “Chưa ghi”" : "Hình thành tiết dạy"}
+              {daHinhThanh ? "Cập nhật tiết chưa ghi" : "Hình thành tiết dạy"}
             </Button>
           )}
         </div>
@@ -251,11 +265,43 @@ function HinhThanhPageInner({ hocKy }: { hocKy: HocKy }) {
       <AlertDialog open={xacNhan} onOpenChange={setXacNhan}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Hình thành tiết dạy {hocKy.tenHocKy}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Hệ thống tạo tiết dạy cho {lops.length} lớp theo {tuans.length} tuần học. Các tiết đã
-              ghi hoặc đã xác nhận được giữ nguyên; tiết “Chưa ghi” được tạo lại theo TKB và ngày
-              nghỉ hiện tại.
+            <AlertDialogTitle>
+              {daHinhThanh
+                ? `Cập nhật tiết chưa ghi ${hocKy.tenHocKy}?`
+                : `Hình thành tiết dạy ${hocKy.tenHocKy}?`}
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              {daHinhThanh ? (
+                <div className="space-y-2">
+                  <p>
+                    Các tiết chưa ghi được cập nhật theo thời khóa biểu, phân phối chương trình và
+                    ngày nghỉ hiện tại.
+                  </p>
+                  {xemTruoc && (
+                    <ul className="space-y-1 rounded-lg border border-border bg-muted/40 p-3 text-sm text-foreground">
+                      <li>
+                        Sẽ cập nhật <b>{xemTruoc.tong.toLocaleString("vi-VN")}</b> tiết chưa ghi
+                        {xemTruoc.tong > 0 &&
+                          ` (thêm ${xemTruoc.them}, bỏ ${xemTruoc.bo}, đổi ${xemTruoc.doi})`}
+                        .
+                      </li>
+                      <li>
+                        Giữ nguyên <b>{soDaGhi.toLocaleString("vi-VN")}</b> tiết đã ghi, đã xác nhận
+                        hoặc đang chờ chỉnh sửa.
+                      </li>
+                      {xemTruoc.tong === 0 && (
+                        <li className="text-muted-foreground">
+                          Các tiết đã khớp với dữ liệu hiện tại, không có gì cần cập nhật.
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                </div>
+              ) : (
+                <p>
+                  Hệ thống tạo tiết dạy cho {lops.length} lớp theo {tuans.length} tuần học.
+                </p>
+              )}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -264,10 +310,10 @@ function HinhThanhPageInner({ hocKy }: { hocKy: HocKy }) {
               onClick={() => {
                 const r = hinhThanhTietDay(maHK);
                 (r.ok ? toast.success : toast.error)(r.message);
-                if (r.ok && "soTiet" in r) setKq(r);
+                if (r.ok && "soTiet" in r && !daHinhThanh) setKq(r);
               }}
             >
-              Hình thành
+              {daHinhThanh ? "Cập nhật" : "Hình thành"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
