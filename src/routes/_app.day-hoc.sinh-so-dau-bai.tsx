@@ -126,18 +126,10 @@ function HinhThanhPageInner({ hocKy }: { hocKy: HocKy }) {
           </SelectContent>
         </Select>
         <ThoiGianBadge status={hocKy.trangThai} />
-        {daHinhThanh && (
-          <span className="ml-auto text-xs text-muted-foreground">
-            Học kỳ đã hình thành. Ngày nghỉ hoặc TKB mới chỉ điều chỉnh các tiết “Chưa ghi”.
-          </span>
-        )}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
-        <Section
-          title="1. Kiểm tra dữ liệu đầu vào"
-          description="Cần đủ cả bốn mục trước khi hình thành."
-        >
+        <Section title="1. Kiểm tra dữ liệu đầu vào">
           <ol className="divide-y divide-border">
             {buoc.map((b, i) => (
               <li key={b.muc} className="flex items-center gap-3 px-4 py-3">
@@ -182,7 +174,7 @@ function HinhThanhPageInner({ hocKy }: { hocKy: HocKy }) {
           </ol>
         </Section>
 
-        <Section title="2. Đối soát PPCT với TKB" description={`${lops.length} lớp trong năm học`}>
+        <Section title="2. Đối soát PPCT với TKB">
           {kt.thieu.length > 0 ? (
             <p className="px-4 py-8 text-center text-sm text-muted-foreground">
               Bổ sung đủ dữ liệu đầu vào để đối soát.
@@ -209,11 +201,7 @@ function HinhThanhPageInner({ hocKy }: { hocKy: HocKy }) {
         </Section>
       </div>
 
-      <Section
-        className="mt-4"
-        title="3. Hình thành"
-        description="Tiết đã ghi, đã xác nhận được giữ nguyên khi chạy lại."
-      >
+      <Section className="mt-4" title="3. Hình thành">
         <div className="flex flex-col gap-4 p-4 md:flex-row md:items-center">
           <div className="grid flex-1 grid-cols-3 gap-3">
             {[
