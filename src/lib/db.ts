@@ -602,7 +602,7 @@ export function taoDuLieuMau(): Database {
       for (const x of lich) theoMon.set(x.mon, [...(theoMon.get(x.mon) ?? []), x]);
       for (const [mon, slots] of theoMon) {
         let gv: string | undefined;
-        if (mon === "HDTN") gv = l.maGiaoVien;
+        if (mon === "HDTN") gv = l.maGiaoVien!;
         else {
           const pool = gvTheoMon[mon]!;
           gv = pool

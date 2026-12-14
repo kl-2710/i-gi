@@ -99,7 +99,11 @@ function BaoCaoPage() {
 function BaoCaoPageInner({ hocKy }: { hocKy: HocKy }) {
   const { db, ix, can, view, namHoc, me, ghiLichSuXuat } = useApp();
   const xuat = can("baocao.xuat");
-  const [loai, setLoai] = useState<Loai>("hoanthien");
+  // Ba báo cáo chi tiết sổ đầu bài chỉ dành cho người xem được sổ toàn trường (BGH);
+  // Tổng phụ trách chỉ xem kết quả xếp loại tiết học.
+  const dsLoai = can("sodaubai.xem.toantruong") ? LOAI : LOAI.filter((l) => l.ma === "xeploai");
+  const [loaiChon, setLoai] = useState<Loai>("hoanthien");
+  const loai = dsLoai.some((l) => l.ma === loaiChon) ? loaiChon : dsLoai[0]!.ma;
   const [khoi, setKhoi] = useState("all");
   const [ky, setKy] = useState<"hk" | "nam">("hk");
   const lops = db.lop
@@ -114,13 +118,57 @@ function BaoCaoPageInner({ hocKy }: { hocKy: HocKy }) {
   );
   const maLops = new Set(lops.map((l) => l.maLop));
   const tiets = tietTrongKy.filter((t) => maLops.has(t.lop.maLop));
+
+  // Điểm TB tuần / học kỳ / năm của báo cáo xếp loại luôn tính trên cả năm học
+  const tietCaNamTatCa = useMemo(
+    () => (loai === "xeploai" ? tietTheoKy(db, ix, view, "nam", namHoc, hocKy) : []),
+    [loai, db, ix, view, namHoc, hocKy],
+  );
+  const tietCaNam = tietCaNamTatCa.filter((t) => maLops.has(t.lop.maLop));
+  const hocKys = db.hocKy
+    .filter((h) => h.maNamHoc === namHoc.maNamHoc)
+    .sort((a, b) => a.ngayBatDau.localeCompare(b.ngayBatDau));
+  const dsTuanNam = db.tuanHoc
+    .filter((t) => hocKys.some((h) => h.maHocKy === t.maHocKy))
+    .sort((a, b) => a.ngayBatDau.localeCompare(b.ngayBatDau));
+  const tuanMacDinh = [...dsTuanNam].reverse().find((t) => t.ngayBatDau <= today) ?? dsTuanNam[0];
+  const [maTuanChon, setTuanChon] = useState<string | undefined>(undefined);
+  const tuanChon = dsTuanNam.find((t) => t.maTuanHoc === maTuanChon) ?? tuanMacDinh ?? undefined;
   const tenKy =
     ky === "nam" ? `Năm học ${namHoc.tenNamHoc}` : `${hocKy.tenHocKy} năm học ${namHoc.tenNamHoc}`;
   const tenKhoi = khoi === "all" ? "Toàn trường" : (ix.khoi.get(khoi)?.tenKhoi ?? "");
 
   const bang: Bang = useMemo(
-    () => lapBang(loai, { tietTrongKy, tiets, lops, maLop, ix, tenKy, tenKhoi, namHoc, today }),
-    [loai, tietTrongKy, tiets, lops, maLop, ix, tenKy, tenKhoi, namHoc, today],
+    () =>
+      lapBang(loai, {
+        tietTrongKy,
+        tiets,
+        lops,
+        maLop,
+        ix,
+        tenKy,
+        tenKhoi,
+        namHoc,
+        today,
+        tietCaNam,
+        hocKys,
+        tuanChon,
+      }),
+    [
+      loai,
+      tietTrongKy,
+      tiets,
+      lops,
+      maLop,
+      ix,
+      tenKy,
+      tenKhoi,
+      namHoc,
+      today,
+      tietCaNam,
+      hocKys,
+      tuanChon,
+    ],
   );
 
   // Tên tệp không dấu để mở/gửi an toàn trên mọi máy (Windows, Zalo, email).
@@ -199,8 +247,13 @@ function BaoCaoPageInner({ hocKy }: { hocKy: HocKy }) {
         </TabsList>
 
         <TabsContent value="xem">
-          <div className="mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {LOAI.map((l) => (
+          <div
+            className={cn(
+              "mb-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4",
+              dsLoai.length < 2 && "hidden",
+            )}
+          >
+            {dsLoai.map((l) => (
               <button
                 key={l.ma}
                 type="button"
@@ -257,6 +310,22 @@ function BaoCaoPageInner({ hocKy }: { hocKy: HocKy }) {
                 </SelectContent>
               </Select>
             </Loc>
+            {loai === "xeploai" && dsTuanNam.length > 0 && (
+              <Loc label="Điểm TB theo tuần">
+                <Select value={tuanChon?.maTuanHoc ?? ""} onValueChange={setTuanChon}>
+                  <SelectTrigger className="w-56">
+                    <SelectValue placeholder="Chọn tuần" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {dsTuanNam.map((t) => (
+                      <SelectItem key={t.maTuanHoc} value={t.maTuanHoc}>
+                        Tuần {t.soTuan} ({fmtDate(t.ngayBatDau)} – {fmtDate(t.ngayKetThuc)})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Loc>
+            )}
             {loai === "tonghop" && (
               <Loc label="Lớp">
                 <Select value={maLop} onValueChange={setMaLop}>
@@ -391,6 +460,15 @@ function BaoCaoPageInner({ hocKy }: { hocKy: HocKy }) {
                     </tr>
                   ))}
                 </SimpleTable>
+                {loai === "xeploai" && (
+                  <p className="border-t border-border px-4 py-2 text-xs text-muted-foreground">
+                    Điểm TB tuần = trung bình điểm các tiết đã chấm trong tuần. Điểm TB học kỳ =
+                    trung bình các điểm TB tuần đã có của học kỳ đó (tính đến hiện tại). Điểm TB năm
+                    = trung bình các điểm TB học kỳ. Mỗi mức làm tròn 2 chữ số rồi mới dùng để tính
+                    mức tiếp theo. Các cột điểm TB luôn tính trên cả năm học, không phụ thuộc ô
+                    "Thời gian".
+                  </p>
+                )}
                 {bang.rows.length > 400 && (
                   <p className="px-4 py-2 text-xs text-muted-foreground">
                     Xem trước 400 dòng đầu; tệp xuất có đủ {bang.rows.length} dòng.

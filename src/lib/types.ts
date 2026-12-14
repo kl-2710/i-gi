@@ -47,7 +47,8 @@ export type Permission =
   | "sodaubai.khoa"
   | "sodaubai.mokhoa"
   | "baocao.xem"
-  | "baocao.xuat";
+  | "baocao.xuat"
+  | "monhoc.quanly";
 
 export interface Quyen {
   maQuyen: Permission;
@@ -159,8 +160,10 @@ export interface Lop {
   tenLop: string;
   maKhoi: string;
   maNamHoc: string;
-  /** Giáo viên chủ nhiệm. */
-  maGiaoVien: string;
+  /** Giáo viên chủ nhiệm; trống khi chưa phân công (vd. lớp 6 mới lúc khởi tạo năm học). */
+  maGiaoVien: string | null;
+  /** Lớp năm trước được kết chuyển lên thành lớp này (6A1 năm trước → 7A1 năm nay). */
+  maLopTruoc?: string | null;
 }
 
 export interface MonHoc {

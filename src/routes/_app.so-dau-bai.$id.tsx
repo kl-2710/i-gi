@@ -9,6 +9,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
+  Filter,
   Lock,
   LockOpen,
   MessageSquareWarning,
@@ -27,6 +28,13 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Switch } from "@/components/ui/switch";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Progress } from "@/components/ui/progress";
 import {
   AlertDialog,
@@ -53,7 +61,12 @@ import {
   thuCua,
   todayISO,
 } from "@/lib/date";
+import { XEP_LOAI } from "@/lib/types";
 import { cn } from "@/lib/utils";
+
+/** Các ô số liệu có thể bấm để lọc; chọn nhiều ô thì kết hợp theo điều kiện VÀ. */
+type LocThe = "chuaXN" | "tuanChuaXN" | "choSua" | "deNghi";
+const TAT_CA = "__all";
 
 export const Route = createFileRoute("/_app/so-dau-bai/$id")({
   validateSearch: (s: Record<string, unknown>) => ({
@@ -78,6 +91,11 @@ function SoDauBaiPage() {
   const [xacNhanNam, setXacNhanNam] = useState(false);
   const [khoa, setKhoa] = useState(false);
   const [cuaToi, setCuaToi] = useState(false);
+  const [locThe, setLocThe] = useState<Set<LocThe>>(new Set());
+  const [locMon, setLocMon] = useState(TAT_CA);
+  const [locGV, setLocGV] = useState(TAT_CA);
+  const [locXL, setLocXL] = useState(TAT_CA);
+  const [locTT, setLocTT] = useState(TAT_CA);
 
   const lop = so ? ix.lop.get(so.maLop) : undefined;
   const dsTuan = useMemo(
@@ -125,7 +143,7 @@ function SoDauBaiPage() {
   const now = new Date();
   const laGVCN = lop.maGiaoVien === me.gv.maGiaoVien && can("sotuan.xacnhan");
   const laGV = can("tietday.capnhat");
-  const gvcn = ix.gv.get(lop.maGiaoVien);
+  const gvcn = lop.maGiaoVien ? ix.gv.get(lop.maGiaoVien) : undefined;
   const nam = ix.nam.get(lop.maNamHoc)!;
 
   const macDinh =
@@ -150,23 +168,85 @@ function SoDauBaiPage() {
   // Thống kê toàn sổ
   const all = [...tietTheoTuan.values()].flat();
   const daDienRa = all.filter((t) => ketThucTiet(t.ngayDay, t.tiet) <= now);
-  const daXN = all.filter((t) => t.trangThai === "GVBM đã xác nhận").length;
+  const chuaXN = daDienRa.filter((t) => t.trangThai !== "GVBM đã xác nhận").length;
   const tuanHet = dsTuan.filter((x) => x.tuan.ngayKetThuc < today);
+  const tuanChuaXN = new Set(
+    tuanHet.filter((x) => x.st.trangThai !== "GVCN đã xác nhận").map((x) => x.st.maSoDauBaiTuan),
+  );
   const tuanXN = dsTuan.filter((x) => x.st.trangThai === "GVCN đã xác nhận").length;
   const choSua = all.filter((t) => t.trangThai === "Chờ chỉnh sửa").length;
   const deNghi = all.filter((t) => t.coDeNghiChinhSua).length;
+  // Ô số liệu chỉ dành cho BGH và GVCN của chính lớp này
+  const xemSoLieu = can("sodaubai.xem.toantruong") || laGVCN;
+  const dieuKienThe: Record<LocThe, (t: TietView) => boolean> = {
+    chuaXN: (t) => t.trangThai !== "GVBM đã xác nhận" && ketThucTiet(t.ngayDay, t.tiet) <= now,
+    tuanChuaXN: (t) => tuanChuaXN.has(t.soTuan.maSoDauBaiTuan),
+    choSua: (t) => t.trangThai === "Chờ chỉnh sửa",
+    deNghi: (t) => t.coDeNghiChinhSua,
+  };
+  const dangLocThe = xemSoLieu && locThe.size > 0;
+  const batTatThe = (k: LocThe) =>
+    setLocThe((cu) => {
+      const m = new Set(cu);
+      if (m.has(k)) m.delete(k);
+      else m.add(k);
+      return m;
+    });
+  const dsMon = [...new Map(all.map((t) => [t.mon.maMonHoc, t.mon.tenMonHoc])).entries()].sort(
+    (a, b) => a[1].localeCompare(b[1], "vi"),
+  );
+  const dsGV = [
+    ...new Map(all.map((t) => [t.maGiaoVien, t.gv?.tenGiaoVien ?? t.maGiaoVien])).entries(),
+  ].sort((a, b) => a[1].localeCompare(b[1], "vi"));
+  const dsTT = [...new Set(all.map((t) => t.trangThai))].sort();
+  const dangLocDS = locMon !== TAT_CA || locGV !== TAT_CA || locXL !== TAT_CA || locTT !== TAT_CA;
+  const boLoc = () => {
+    setLocThe(new Set());
+    setLocMon(TAT_CA);
+    setLocGV(TAT_CA);
+    setLocXL(TAT_CA);
+    setLocTT(TAT_CA);
+  };
   const pv = (phamVi[so.maSoDauBai] ?? [])
     .map((m) => ix.tuan.get(ix.soTuan.get(m)!.maTuanHoc)!.soTuan)
     .sort((a, b) => a - b);
 
-  // Tiết của tuần đang xem
-  let tiets = (tietTheoTuan.get(st.maSoDauBaiTuan) ?? []).sort(
-    (a, b) => a.ngayDay.localeCompare(b.ngayDay) || a.tiet - b.tiet,
-  );
+  // Tiết hiển thị: tuần đang xem, hoặc toàn sổ khi đang lọc theo ô số liệu
+  let tiets = (
+    dangLocThe
+      ? all.filter((t) => [...locThe].every((k) => dieuKienThe[k](t)))
+      : [...(tietTheoTuan.get(st.maSoDauBaiTuan) ?? [])]
+  ).sort((a, b) => a.ngayDay.localeCompare(b.ngayDay) || a.tiet - b.tiet);
   if (cuaToi) tiets = tiets.filter((t) => t.maGiaoVien === me.gv.maGiaoVien);
-  const ngays = Array.from({ length: 5 }, (_, i) => addDays(tuan.ngayBatDau, i)).filter(
-    (d) => d <= tuan.ngayKetThuc && thuCua(d) <= 6,
-  );
+  if (locMon !== TAT_CA) tiets = tiets.filter((t) => t.mon.maMonHoc === locMon);
+  if (locGV !== TAT_CA) tiets = tiets.filter((t) => t.maGiaoVien === locGV);
+  if (locXL !== TAT_CA)
+    tiets = tiets.filter((t) => (locXL === "" ? !t.xepLoai : t.xepLoai === locXL));
+  if (locTT !== TAT_CA) tiets = tiets.filter((t) => t.trangThai === locTT);
+  const ngays = dangLocThe
+    ? [...new Set(tiets.map((t) => t.ngayDay))]
+    : Array.from({ length: 5 }, (_, i) => addDays(tuan.ngayBatDau, i)).filter(
+        (d) => d <= tuan.ngayKetThuc && thuCua(d) <= 6,
+      );
+  const pvSo = phamVi[so.maSoDauBai] ?? [];
+  const soChoPhep = (t: TietView) =>
+    so.trangThai === "Đang thực hiện" ||
+    so.trangThai === "Yêu cầu chỉnh sửa" ||
+    (so.trangThai === "Đã mở khóa" && pvSo.includes(t.soTuan.maSoDauBaiTuan));
+  // GVCN sửa tiết do chính mình dạy ở lớp chủ nhiệm: mở lại tiết rồi vào ngay form sửa
+  const suaNhanh = (t: TietView) => {
+    const tuanDaXN = t.soTuan.trangThai === "GVCN đã xác nhận";
+    const r = app.choPhepChinhSua(t.maTietDay, "GVCN chỉnh sửa tiết dạy của mình");
+    if (!r.ok) {
+      toast.error(r.message);
+      return;
+    }
+    if (tuanDaXN)
+      toast.info(
+        `Tuần ${t.tuan.soTuan} chuyển về "Chưa xác nhận". Lưu và xác nhận lại tiết, sau đó xác nhận lại tuần.`,
+      );
+    setMoTiet(t.maTietDay);
+  };
   const nghi = new Map(db.ngayNghi.map((n) => [n.ngayNghi, n.lyDo]));
 
   // Điều kiện xác nhận tuần (HĐ7)
@@ -217,8 +297,8 @@ function SoDauBaiPage() {
                 <SoBadge status={so.trangThai} />
               </div>
               <p className="mt-1 text-sm text-muted-foreground">
-                Năm học {nam.tenNamHoc} · {ix.khoi.get(lop.maKhoi)?.tenKhoi} · GVCN:{" "}
-                <span className="text-foreground">{gvcn?.tenGiaoVien}</span>
+                GVCN:{" "}
+                <span className="text-foreground">{gvcn?.tenGiaoVien ?? "Chưa phân công"}</span>
               </p>
               {so.thoiDiemXacNhanBGH && (
                 <p className="mt-0.5 text-xs text-muted-foreground">
@@ -294,32 +374,44 @@ function SoDauBaiPage() {
       )}
 
       {/* Số liệu */}
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Stat
-          label="Tiết đã xác nhận"
-          value={`${daXN}/${daDienRa.length}`}
-          hint="trên số tiết đã diễn ra"
-          progress={daDienRa.length ? (daXN / daDienRa.length) * 100 : 0}
-        />
-        <Stat
-          label="Tuần GVCN đã xác nhận"
-          value={`${tuanXN}/${tuanHet.length}`}
-          hint="trên số tuần đã kết thúc"
-          progress={tuanHet.length ? (tuanXN / tuanHet.length) * 100 : 0}
-        />
-        <Stat
-          label="Tiết chờ chỉnh sửa"
-          value={String(choSua)}
-          hint="GVBM cần sửa và xác nhận lại"
-          tone={choSua ? "warning" : undefined}
-        />
-        <Stat
-          label="Đề nghị chỉnh sửa"
-          value={String(deNghi)}
-          hint="chờ GVCN xử lý"
-          tone={deNghi ? "info" : undefined}
-        />
-      </div>
+      {xemSoLieu && (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <Stat
+            label="Tiết chưa xác nhận"
+            value={`${chuaXN}/${daDienRa.length}`}
+            hint="trên số tiết đã diễn ra · bấm để lọc"
+            progress={daDienRa.length ? (chuaXN / daDienRa.length) * 100 : 0}
+            tone={chuaXN ? "warning" : undefined}
+            active={locThe.has("chuaXN")}
+            onClick={() => batTatThe("chuaXN")}
+          />
+          <Stat
+            label="Tuần chưa được xác nhận"
+            value={`${tuanChuaXN.size}/${tuanHet.length}`}
+            hint="trên số tuần đã kết thúc · bấm để lọc"
+            progress={tuanHet.length ? (tuanChuaXN.size / tuanHet.length) * 100 : 0}
+            tone={tuanChuaXN.size ? "warning" : undefined}
+            active={locThe.has("tuanChuaXN")}
+            onClick={() => batTatThe("tuanChuaXN")}
+          />
+          <Stat
+            label="Tiết chờ chỉnh sửa"
+            value={String(choSua)}
+            hint="GVBM cần sửa và xác nhận lại · bấm để lọc"
+            tone={choSua ? "warning" : undefined}
+            active={locThe.has("choSua")}
+            onClick={() => batTatThe("choSua")}
+          />
+          <Stat
+            label="Đề nghị chỉnh sửa"
+            value={String(deNghi)}
+            hint="chờ GVCN xử lý · bấm để lọc"
+            tone={deNghi ? "info" : undefined}
+            active={locThe.has("deNghi")}
+            onClick={() => batTatThe("deNghi")}
+          />
+        </div>
+      )}
 
       {/* Chọn tuần */}
       <div className="rounded-xl border border-border bg-card shadow-card">
@@ -393,20 +485,41 @@ function SoDauBaiPage() {
       {/* Sổ tuần */}
       <div className="rounded-xl border border-border bg-card shadow-card">
         <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-start lg:justify-between">
-          <div>
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-lg font-semibold">Tuần {tuan.soTuan}</h2>
-              <span className="text-sm text-muted-foreground">
-                {fmtDate(tuan.ngayBatDau)} – {fmtDate(tuan.ngayKetThuc)}
-              </span>
-              <TuanBadge status={st.trangThai} />
-            </div>
-            {st.thoiDiemXacNhanGVCN && (
+          {dangLocThe ? (
+            <div>
+              <h2 className="text-lg font-semibold">Kết quả lọc trên toàn sổ</h2>
               <p className="mt-1 text-xs text-muted-foreground">
-                GVCN xác nhận lúc {fmtDateTime(st.thoiDiemXacNhanGVCN)}
+                {tiets.length} tiết thỏa mãn đồng thời:{" "}
+                {[...locThe]
+                  .map(
+                    (k) =>
+                      ({
+                        chuaXN: "chưa xác nhận",
+                        tuanChuaXN: "thuộc tuần chưa được GVCN xác nhận",
+                        choSua: "chờ chỉnh sửa",
+                        deNghi: "có đề nghị chỉnh sửa",
+                      })[k],
+                  )
+                  .join(" và ")}
+                .
               </p>
-            )}
-          </div>
+            </div>
+          ) : (
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <h2 className="text-lg font-semibold">Tuần {tuan.soTuan}</h2>
+                <span className="text-sm text-muted-foreground">
+                  {fmtDate(tuan.ngayBatDau)} – {fmtDate(tuan.ngayKetThuc)}
+                </span>
+                <TuanBadge status={st.trangThai} />
+              </div>
+              {st.thoiDiemXacNhanGVCN && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  GVCN xác nhận lúc {fmtDateTime(st.thoiDiemXacNhanGVCN)}
+                </p>
+              )}
+            </div>
+          )}
           <div className="flex flex-wrap items-center gap-3">
             {laGV && (
               <label className="flex items-center gap-2 text-sm">
@@ -414,7 +527,7 @@ function SoDauBaiPage() {
                 Chỉ tiết của tôi
               </label>
             )}
-            {laGVCN && st.trangThai === "Chưa xác nhận" && (
+            {!dangLocThe && laGVCN && st.trangThai === "Chưa xác nhận" && (
               <Button
                 disabled={!dk.every((x) => x.ok)}
                 onClick={() => {
@@ -428,7 +541,43 @@ function SoDauBaiPage() {
             )}
           </div>
         </div>
-        {laGVCN && st.trangThai === "Chưa xác nhận" && (
+        <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
+          <Filter className="size-4 text-muted-foreground" />
+          <LocChon
+            value={locMon}
+            onChange={setLocMon}
+            tatCa="Tất cả môn"
+            options={dsMon.map(([v, l]) => ({ v, l }))}
+          />
+          <LocChon
+            value={locGV}
+            onChange={setLocGV}
+            tatCa="Tất cả giáo viên"
+            options={dsGV.map(([v, l]) => ({ v, l }))}
+          />
+          <LocChon
+            value={locXL}
+            onChange={setLocXL}
+            tatCa="Tất cả xếp loại"
+            options={[
+              ...XEP_LOAI.map((x) => ({ v: x as string, l: x as string })),
+              { v: "", l: "Chưa xếp loại" },
+            ]}
+          />
+          <LocChon
+            value={locTT}
+            onChange={setLocTT}
+            tatCa="Tất cả trạng thái"
+            options={dsTT.map((x) => ({ v: x, l: x }))}
+          />
+          {(dangLocThe || dangLocDS) && (
+            <Button variant="ghost" size="sm" className="h-8" onClick={boLoc}>
+              <X className="size-3.5" />
+              Bỏ lọc
+            </Button>
+          )}
+        </div>
+        {!dangLocThe && laGVCN && st.trangThai === "Chưa xác nhận" && (
           <div className="grid gap-1.5 border-b border-border bg-surface px-4 py-3 text-xs sm:grid-cols-2">
             {dk.map((x) => (
               <span
@@ -450,16 +599,14 @@ function SoDauBaiPage() {
         )}
 
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1080px] text-sm">
+          <table className="w-full min-w-[860px] text-sm">
             <thead className="bg-muted/50 text-xs text-muted-foreground">
               <tr className="text-left">
                 <th className="w-14 px-3 py-2 font-medium">Tiết</th>
-                <th className="px-3 py-2 font-medium">Môn – Giáo viên</th>
-                <th className="w-[26%] px-3 py-2 font-medium">Nội dung bài dạy (PPCT)</th>
-                <th className="w-20 px-3 py-2 text-center font-medium">Vắng P/K</th>
-                <th className="px-3 py-2 font-medium">Nhận xét</th>
+                <th className="w-[22%] px-3 py-2 font-medium">Môn – Giáo viên</th>
+                <th className="px-3 py-2 font-medium">Nội dung bài dạy</th>
+                <th className="w-24 px-3 py-2 text-center font-medium">Tiết theo PPCT</th>
                 <th className="w-16 px-3 py-2 text-center font-medium">Điểm</th>
-                <th className="w-24 px-3 py-2 font-medium">Xếp loại</th>
                 <th className="w-40 px-3 py-2 font-medium">Trạng thái</th>
                 <th className="w-32 px-3 py-2 text-right font-medium">Thao tác</th>
               </tr>
@@ -473,6 +620,7 @@ function SoDauBaiPage() {
                     ngay={ngay}
                     lyDoNghi={nghi.get(ngay)}
                     homNay={ngay === today}
+                    tuan={dangLocThe ? rows[0]?.tuan.soTuan : undefined}
                   >
                     {rows.map((t) => (
                       <TietRow
@@ -482,28 +630,35 @@ function SoDauBaiPage() {
                         laGVCN={laGVCN}
                         onMo={() => setMoTiet(t.maTietDay)}
                         onHanhDong={(kieu) => setHanhDong({ kieu, tiet: t })}
+                        onSuaNhanh={() => suaNhanh(t)}
                         coTheSua={app.kiemTraCapNhatTiet(t).ok}
-                        soChoPhep={
-                          so.trangThai === "Đang thực hiện" ||
-                          so.trangThai === "Yêu cầu chỉnh sửa" ||
-                          (so.trangThai === "Đã mở khóa" &&
-                            (phamVi[so.maSoDauBai] ?? []).includes(st.maSoDauBaiTuan))
-                        }
+                        soChoPhep={soChoPhep(t)}
                       />
                     ))}
                     {rows.length === 0 && !nghi.get(ngay) && (
                       <tr>
                         <td
-                          colSpan={9}
+                          colSpan={7}
                           className="px-3 py-3 text-center text-xs text-muted-foreground"
                         >
-                          {cuaToi ? "Không có tiết của bạn" : "Không có tiết dạy"}
+                          {dangLocDS
+                            ? "Không có tiết phù hợp bộ lọc"
+                            : cuaToi
+                              ? "Không có tiết của bạn"
+                              : "Không có tiết dạy"}
                         </td>
                       </tr>
                     )}
                   </FragmentDay>
                 );
               })}
+              {dangLocThe && ngays.length === 0 && (
+                <tr>
+                  <td colSpan={7} className="px-3 py-6 text-center text-sm text-muted-foreground">
+                    Không có tiết nào thỏa mãn các điều kiện đã chọn.
+                  </td>
+                </tr>
+              )}
             </tbody>
           </table>
         </div>
@@ -660,32 +815,72 @@ function Legend({ className, label }: { className: string; label: string }) {
   );
 }
 
+function LocChon({
+  value,
+  onChange,
+  tatCa,
+  options,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+  tatCa: string;
+  options: { v: string; l: string }[];
+}) {
+  // Radix Select không nhận value rỗng, nên "" được mã hóa thành "__none"
+  const ma = (v: string) => (v === "" ? "__none" : v);
+  return (
+    <Select value={ma(value)} onValueChange={(v) => onChange(v === "__none" ? "" : v)}>
+      <SelectTrigger
+        className={cn("h-8 w-auto min-w-40 text-xs", value !== TAT_CA && "border-primary")}
+      >
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        <SelectItem value={TAT_CA}>{tatCa}</SelectItem>
+        {options.map((o) => (
+          <SelectItem key={ma(o.v)} value={ma(o.v)}>
+            {o.l}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
+
 function Stat({
   label,
   value,
   hint,
   progress,
   tone,
+  active,
+  onClick,
 }: {
   label: string;
   value: string;
   hint: string;
   progress?: number;
   tone?: "warning" | "info" | undefined;
+  active?: boolean;
+  onClick?: () => void;
 }) {
   return (
-    <div
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={active}
       className={cn(
-        "rounded-xl border border-border bg-card p-4 shadow-card",
+        "rounded-xl border border-border bg-card p-4 text-left shadow-card transition hover:border-primary/50 hover:bg-muted/30",
         tone === "warning" && "border-warning/40",
         tone === "info" && "border-info/30",
+        active && "border-primary bg-primary/5 ring-2 ring-primary/40",
       )}
     >
       <p className="text-xs text-muted-foreground">{label}</p>
       <p className="mt-1 text-2xl font-semibold tabular-nums">{value}</p>
       {progress !== undefined ? <Progress value={progress} className="mt-2 h-1.5" /> : null}
       <p className="mt-1.5 text-[11px] text-muted-foreground">{hint}</p>
-    </div>
+    </button>
   );
 }
 
@@ -693,17 +888,20 @@ function FragmentDay({
   ngay,
   lyDoNghi,
   homNay,
+  tuan,
   children,
 }: {
   ngay: string;
   lyDoNghi?: string | undefined;
   homNay: boolean;
+  tuan?: number | undefined;
   children: React.ReactNode;
 }) {
   return (
     <>
       <tr className={cn("border-t border-border", homNay ? "bg-primary/5" : "bg-surface")}>
-        <td colSpan={9} className="px-3 py-1.5 text-xs font-semibold text-foreground">
+        <td colSpan={7} className="px-3 py-1.5 text-xs font-semibold text-foreground">
+          {tuan !== undefined && <span className="mr-2 text-primary">Tuần {tuan}</span>}
           {THU_LABEL[thuCua(ngay)]}, {fmtDate(ngay)}
           {homNay && (
             <span className="ml-2 rounded bg-primary px-1.5 py-0.5 text-[10px] font-medium text-primary-foreground">
@@ -731,6 +929,7 @@ function TietRow({
   soChoPhep,
   onMo,
   onHanhDong,
+  onSuaNhanh,
 }: {
   t: TietView;
   laCuaToi: boolean;
@@ -739,11 +938,17 @@ function TietRow({
   soChoPhep: boolean;
   onMo: () => void;
   onHanhDong: (k: "denghi" | "chophep" | "khongchapnhan") => void;
+  onSuaNhanh: () => void;
 }) {
   const { can } = useApp();
+  // GVCN dạy chính lớp chủ nhiệm: không cần tự đề nghị rồi tự cho phép, chỉ một nút "Sửa"
+  const tuSua = laGVCN && laCuaToi;
+  const suaNhanh =
+    tuSua && can("tietday.chophep") && t.trangThai === "GVBM đã xác nhận" && soChoPhep;
   const extra: { label: string; icon: typeof Eye; k: "denghi" | "chophep" | "khongchapnhan" }[] =
     [];
   if (
+    !tuSua &&
     laCuaToi &&
     can("tietday.denghi") &&
     t.trangThai === "GVBM đã xác nhận" &&
@@ -752,9 +957,9 @@ function TietRow({
     t.so.trangThai !== "Đã khóa"
   )
     extra.push({ label: "Đề nghị chỉnh sửa", icon: MessageSquareWarning, k: "denghi" });
-  if (laGVCN && t.trangThai === "GVBM đã xác nhận" && soChoPhep)
+  if (!tuSua && laGVCN && t.trangThai === "GVBM đã xác nhận" && soChoPhep)
     extra.push({ label: "Cho phép chỉnh sửa", icon: PenLine, k: "chophep" });
-  if (laGVCN && t.coDeNghiChinhSua)
+  if (!tuSua && laGVCN && t.coDeNghiChinhSua)
     extra.push({ label: "Không chấp nhận đề nghị", icon: X, k: "khongchapnhan" });
 
   return (
@@ -772,18 +977,9 @@ function TietRow({
           {laCuaToi && <span className="ml-1 text-primary">(bạn)</span>}
         </p>
       </td>
-      <td className="px-3 py-2.5">
-        <span className="mr-1 text-xs font-semibold text-primary">#{t.soThuTuTiet}</span>
-        {t.noiDungBaiDay}
-      </td>
-      <td className="px-3 py-2.5 text-center tabular-nums">
-        {t.soVangCoPhep === null ? "—" : `${t.soVangCoPhep}/${t.soVangKhongPhep ?? 0}`}
-      </td>
-      <td className="px-3 py-2.5 text-muted-foreground">
-        <span className="line-clamp-2">{t.nhanXet ?? "—"}</span>
-      </td>
+      <td className="px-3 py-2.5">{t.noiDungBaiDay}</td>
+      <td className="px-3 py-2.5 text-center tabular-nums">{t.soThuTuTiet}</td>
       <td className="px-3 py-2.5 text-center tabular-nums">{t.diemTietDay ?? "—"}</td>
-      <td className="px-3 py-2.5">{t.xepLoai ?? "—"}</td>
       <td className="px-3 py-2.5">
         <div className="flex flex-col items-start gap-1">
           <TietBadge status={t.trangThai} />
@@ -797,7 +993,12 @@ function TietRow({
       </td>
       <td className="px-3 py-2">
         <div className="flex items-center justify-end gap-1">
-          {laCuaToi && coTheSua ? (
+          {suaNhanh ? (
+            <Button size="sm" variant="outline" className="h-8" onClick={onSuaNhanh}>
+              <PenLine className="size-3.5" />
+              Sửa
+            </Button>
+          ) : laCuaToi && coTheSua ? (
             <Button
               size="sm"
               variant={t.trangThai === "Chưa ghi" ? "default" : "outline"}

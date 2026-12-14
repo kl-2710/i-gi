@@ -1,12 +1,30 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
+import { KhoiTaoDuLieu } from "@/components/common/KhoiTaoDuLieu";
 import { PageHeader } from "@/components/common/PageHeader";
 import { Section, SimpleTable, Td } from "@/components/common/Card";
-import { SearchBar } from "@/components/common/DataTable";
+import { SapXep, SearchBar } from "@/components/common/DataTable";
 import { Pill, TaiKhoanBadge } from "@/components/common/StatusBadge";
 import { useApp } from "@/lib/app-state";
 import { norm } from "@/lib/csv";
 import { ROLE_LABEL } from "@/lib/types";
+
+type ThuTu = "ma-tang" | "ma-giam" | "ten-tang" | "ten-giam" | "mon-tang" | "tiet-giam";
+const THU_TU: { value: ThuTu; label: string }[] = [
+  { value: "ma-tang", label: "Mã giáo viên tăng dần" },
+  { value: "ma-giam", label: "Mã giáo viên giảm dần" },
+  { value: "ten-tang", label: "Họ tên A → Z" },
+  { value: "ten-giam", label: "Họ tên Z → A" },
+  { value: "mon-tang", label: "Môn dạy A → Z" },
+  { value: "tiet-giam", label: "Nhiều tiết/tuần nhất" },
+];
+
+/** Sắp xếp tên tiếng Việt theo tên riêng (chữ cuối), rồi tới họ đệm. */
+const theoTen = (a: string, b: string) => {
+  const ta = a.trim().split(/\s+/);
+  const tb = b.trim().split(/\s+/);
+  return (ta.at(-1) ?? "").localeCompare(tb.at(-1) ?? "", "vi") || a.localeCompare(b, "vi");
+};
 
 export const Route = createFileRoute("/_app/day-hoc/giao-vien")({
   head: () => ({ meta: [{ title: "Giáo viên — THCS Khương Mai" }] }),
@@ -16,6 +34,7 @@ export const Route = createFileRoute("/_app/day-hoc/giao-vien")({
 function GiaoVienPage() {
   const { db, ix, namHoc, maHocKy } = useApp();
   const [q, setQ] = useState("");
+  const [thuTu, setThuTu] = useState<ThuTu>("ma-tang");
   const rows = useMemo(() => {
     const tkb = db.tkb
       .filter((t) => t.maHocKy === maHocKy)
@@ -36,19 +55,30 @@ function GiaoVienPage() {
         );
         return { g, tk, mon, lop, soTiet: day.length, cn };
       })
-      .filter((r) => r.tk.maPhanQuyen === "GVBM" || r.tk.maPhanQuyen === "GVCN" || r.soTiet > 0)
-      .sort(
-        (a, b) =>
-          (a.mon[0] ?? "").localeCompare(b.mon[0] ?? "") ||
-          a.g.tenGiaoVien.localeCompare(b.g.tenGiaoVien),
-      );
+      .filter((r) => r.tk.maPhanQuyen === "GVBM" || r.tk.maPhanQuyen === "GVCN" || r.soTiet > 0);
   }, [db, ix, namHoc, maHocKy]);
-  const loc = rows.filter(
-    (r) =>
-      !q ||
-      norm(`${r.g.tenGiaoVien} ${r.g.maGiaoVien}`).includes(norm(q)) ||
-      r.mon.some((m) => norm(m).includes(norm(q))),
-  );
+  const loc = useMemo(() => {
+    type R = (typeof rows)[number];
+    const ma = (a: R, b: R) =>
+      a.g.maGiaoVien.localeCompare(b.g.maGiaoVien, undefined, { numeric: true });
+    const cmp: Record<ThuTu, (a: R, b: R) => number> = {
+      "ma-tang": ma,
+      "ma-giam": (a, b) => ma(b, a),
+      "ten-tang": (a, b) => theoTen(a.g.tenGiaoVien, b.g.tenGiaoVien),
+      "ten-giam": (a, b) => theoTen(b.g.tenGiaoVien, a.g.tenGiaoVien),
+      "mon-tang": (a, b) =>
+        (a.mon[0] ?? "\uffff").localeCompare(b.mon[0] ?? "\uffff", "vi") || ma(a, b),
+      "tiet-giam": (a, b) => b.soTiet - a.soTiet || ma(a, b),
+    };
+    return rows
+      .filter(
+        (r) =>
+          !q ||
+          norm(`${r.g.tenGiaoVien} ${r.g.maGiaoVien}`).includes(norm(q)) ||
+          r.mon.some((m) => norm(m).includes(norm(q))),
+      )
+      .sort(cmp[thuTu]);
+  }, [rows, q, thuTu]);
 
   return (
     <div>
@@ -56,15 +86,19 @@ function GiaoVienPage() {
         title="Giáo viên"
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Giáo viên" }]}
       />
+      <KhoiTaoDuLieu />
       <Section
         title={`${rows.length} giáo viên`}
         actions={
-          <SearchBar
-            value={q}
-            onChange={setQ}
-            placeholder="Tìm theo tên, mã giáo viên hoặc môn…"
-            className="w-72"
-          />
+          <>
+            <SearchBar
+              value={q}
+              onChange={setQ}
+              placeholder="Tìm theo tên, mã giáo viên hoặc môn…"
+              className="w-72"
+            />
+            <SapXep value={thuTu} onChange={setThuTu} options={THU_TU} />
+          </>
         }
       >
         <SimpleTable

@@ -10,7 +10,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { DateField, FormDialog } from "@/components/common/FormDialog";
 import { useApp } from "@/lib/app-state";
-import { fmtDate } from "@/lib/date";
+import { addDays, fmtDate } from "@/lib/date";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/day-hoc/nam-hoc")({
@@ -33,7 +33,7 @@ type FormHK = {
 };
 
 function NamHocPage() {
-  const { db, can, luuNamHoc, luuHocKy, maNamHoc, setNamHoc } = useApp();
+  const { db, can, luuNamHoc, luuHocKy, maNamHoc } = useApp();
   const quanLy = can("namhoc.quanly");
   const [chon, setChon] = useState(maNamHoc);
   const [fNH, setFNH] = useState<FormNH | null>(null);
@@ -45,6 +45,22 @@ function NamHocPage() {
     .filter((h) => h.maNamHoc === nam.maNamHoc)
     .sort((a, b) => a.ngayBatDau.localeCompare(b.ngayBatDau));
 
+  /** Mẫu thêm học kỳ: HK I bắt đầu cùng năm học; HK II kết thúc cùng năm học (và bắt đầu sau HK I). */
+  const ngayMacDinh = (ten: string) => {
+    const hk1 = dsHK.find((h) => h.tenHocKy === "Học kỳ I");
+    if (ten === "Học kỳ I") return { ngayBatDau: nam.ngayBatDau, ngayKetThuc: "" };
+    if (ten === "Học kỳ II")
+      return {
+        ngayBatDau: hk1 ? addDays(hk1.ngayKetThuc, 1) : "",
+        ngayKetThuc: nam.ngayKetThuc,
+      };
+    return { ngayBatDau: "", ngayKetThuc: "" };
+  };
+  const hocKyMoi = (): FormHK => {
+    const ten = dsHK.some((h) => h.tenHocKy === "Học kỳ I") ? "Học kỳ II" : "Học kỳ I";
+    return { tenHocKy: ten, ...ngayMacDinh(ten), maNamHoc: nam.maNamHoc };
+  };
+
   return (
     <div>
       <PageHeader
@@ -52,15 +68,23 @@ function NamHocPage() {
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Năm học – Học kỳ" }]}
         actions={
           quanLy && (
-            <Button onClick={() => setFNH({ tenNamHoc: "", ngayBatDau: "", ngayKetThuc: "" })}>
-              <Plus className="size-4" />
-              Thêm năm học
-            </Button>
+            <>
+              <Button asChild variant="outline">
+                <Link to="/day-hoc/khoi-tao-nam-hoc" search={{ nam: undefined }}>
+                  <CalendarPlus className="size-4" />
+                  Khởi tạo năm học mới
+                </Link>
+              </Button>
+              <Button onClick={() => setFNH({ tenNamHoc: "", ngayBatDau: "", ngayKetThuc: "" })}>
+                <Plus className="size-4" />
+                Thêm năm học
+              </Button>
+            </>
           )
         }
       />
       {!quanLy && (
-        <ChiXem>Bạn chỉ được xem. Quản trị viên cập nhật thông tin năm học, học kỳ.</ChiXem>
+        <ChiXem>Bạn chỉ được xem. Ban Giám hiệu cập nhật thông tin năm học, học kỳ.</ChiXem>
       )}
 
       <div className="grid gap-6 xl:grid-cols-[1fr_1.2fr]">
@@ -70,9 +94,12 @@ function NamHocPage() {
               <tr
                 key={n.maNamHoc}
                 className={cn(
-                  "cursor-pointer hover:bg-muted/40",
-                  n.maNamHoc === nam.maNamHoc && "bg-primary/5",
+                  "cursor-pointer transition-colors",
+                  n.maNamHoc === nam.maNamHoc
+                    ? "bg-success/15 shadow-[inset_3px_0_0_var(--color-success)] hover:bg-success/20"
+                    : "hover:bg-muted/40",
                 )}
+                aria-selected={n.maNamHoc === nam.maNamHoc}
                 onClick={() => setChon(n.maNamHoc)}
               >
                 <Td className="font-medium">{n.tenNamHoc}</Td>
@@ -106,27 +133,12 @@ function NamHocPage() {
           title={`Học kỳ của năm học ${nam.tenNamHoc}`}
           description="Học kỳ phải nằm trong năm học và không trùng thời gian với học kỳ khác."
           actions={
-            <>
-              <Button size="sm" variant="outline" onClick={() => setNamHoc(nam.maNamHoc)}>
-                Xem dữ liệu năm này
+            quanLy && (
+              <Button size="sm" onClick={() => setFHK(hocKyMoi())}>
+                <CalendarPlus className="size-4" />
+                Thêm học kỳ
               </Button>
-              {quanLy && (
-                <Button
-                  size="sm"
-                  onClick={() =>
-                    setFHK({
-                      tenHocKy: dsHK.length ? "Học kỳ II" : "Học kỳ I",
-                      ngayBatDau: "",
-                      ngayKetThuc: "",
-                      maNamHoc: nam.maNamHoc,
-                    })
-                  }
-                >
-                  <CalendarPlus className="size-4" />
-                  Thêm học kỳ
-                </Button>
-              )}
-            </>
+            )
           }
         >
           <SimpleTable head={["Học kỳ", "Thời gian", "Tuần học", "Trạng thái", ""]} minWidth={520}>
@@ -231,7 +243,12 @@ function NamHocPage() {
               <Input
                 value={fHK.tenHocKy}
                 maxLength={20}
-                onChange={(e) => setFHK({ ...fHK, tenHocKy: e.target.value })}
+                onChange={(e) => {
+                  const ten = e.target.value;
+                  // Thêm mới: đổi tên giữa "Học kỳ I"/"Học kỳ II" thì cập nhật ngày theo năm học.
+                  const md = !fHK.maHocKy && /^Học kỳ (I|II)$/.test(ten) ? ngayMacDinh(ten) : {};
+                  setFHK({ ...fHK, tenHocKy: ten, ...md });
+                }}
               />
             </div>
             <DateField

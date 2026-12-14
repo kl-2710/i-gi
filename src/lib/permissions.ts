@@ -40,9 +40,9 @@ export const QUYEN: Quyen[] = [
   },
   {
     maQuyen: "danhmuc.xem",
-    tenQuyen: "Theo dõi danh mục dạy học",
+    tenQuyen: "Theo dõi danh sách giáo viên",
     tenNhomChucNang: "Thiết lập dạy học",
-    moTa: "Xem năm học, khối/lớp, danh sách giáo viên và môn học",
+    moTa: "Xem danh sách giáo viên",
   },
   {
     maQuyen: "danhmuc.quanly",
@@ -140,6 +140,13 @@ export const QUYEN: Quyen[] = [
     tenNhomChucNang: "Báo cáo và thống kê",
     moTa: "Xuất báo cáo ra tệp Excel, PDF, Word",
   },
+  // Thêm sau cùng để giữ nguyên mã Q01–Q23 đã lưu trong CSDL.
+  {
+    maQuyen: "monhoc.quanly",
+    tenQuyen: "Quản lý môn học",
+    tenNhomChucNang: "Thiết lập dạy học",
+    moTa: "Thêm, sửa, xóa môn học",
+  },
 ];
 
 export const QUYEN_MAP = Object.fromEntries(QUYEN.map((q) => [q.maQuyen, q])) as Record<
@@ -154,26 +161,19 @@ export const PHAN_QUYEN_MAC_DINH: PhanQuyen[] = [
   {
     maPhanQuyen: "QTV",
     tenPhanQuyen: "Quản trị viên",
-    quyen: [
-      "taikhoan.quanly",
-      "phanquyen.quanly",
-      "nhatky.xem",
-      "namhoc.quanly",
-      "tuanhoc.quanly",
-      "danhmuc.quanly",
-      ...DANH_MUC,
-      "sodaubai.xem.toantruong",
-      "sodaubai.mokhoa",
-      "baocao.xem",
-      "baocao.xuat",
-    ],
+    // Quản trị viên chỉ quản trị hệ thống và theo dõi danh sách giáo viên.
+    quyen: ["taikhoan.quanly", "phanquyen.quanly", "nhatky.xem", ...DANH_MUC],
   },
   {
     maPhanQuyen: "BGH",
     tenPhanQuyen: "Ban Giám hiệu",
     quyen: [
       "nhatky.xem",
+      "namhoc.quanly",
+      "tuanhoc.quanly",
       "ngaynghi.quanly",
+      "danhmuc.quanly",
+      "monhoc.quanly",
       ...DANH_MUC,
       "ppct.nhap",
       "tkb.nhap",

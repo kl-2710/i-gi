@@ -22,6 +22,21 @@ WHERE s.trang_thai = 'Yêu cầu chỉnh sửa'
   AND NOT EXISTS (SELECT 1 FROM pham_vi_chinh_sua p WHERE p.ma_so_dau_bai = s.ma_so_dau_bai)
 ON CONFLICT DO NOTHING;
 
+-- Cập nhật 12/2026 (khởi tạo năm học mới): GVCN được để trống, lớp nhớ lớp năm trước,
+-- tên lớp không trùng trong một năm học. Chạy lại nhiều lần không sao.
+ALTER TABLE lop ALTER COLUMN ma_giao_vien DROP NOT NULL;
+ALTER TABLE lop ADD COLUMN IF NOT EXISTS ma_lop_truoc VARCHAR(10) REFERENCES lop (ma_lop) ON DELETE SET NULL;
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'lop_ten_trong_nam') THEN
+    IF EXISTS (SELECT 1 FROM lop GROUP BY ma_nam_hoc, ten_lop HAVING count(*) > 1) THEN
+      RAISE NOTICE 'Có lớp trùng tên trong cùng năm học; chưa thêm ràng buộc lop_ten_trong_nam.';
+    ELSE
+      ALTER TABLE lop ADD CONSTRAINT lop_ten_trong_nam UNIQUE (ma_nam_hoc, ten_lop);
+    END IF;
+  END IF;
+END $$;
+
 -- Bảng kỹ thuật: số phiên bản dữ liệu, tăng 1 sau mỗi lần ghi (chống ghi đè khi nhiều người thao tác cùng lúc).
 CREATE TABLE IF NOT EXISTS he_thong (
   khoa      SMALLINT PRIMARY KEY DEFAULT 1 CHECK (khoa = 1),
@@ -51,7 +66,7 @@ SELECT jsonb_build_object(
   'tuanHoc', (SELECT coalesce(jsonb_agg(jsonb_build_object('maTuanHoc', ma_tuan_hoc, 'soTuan', so_tuan, 'ngayBatDau', ngay_bat_dau, 'ngayKetThuc', ngay_ket_thuc, 'maHocKy', ma_hoc_ky) ORDER BY ma_tuan_hoc), '[]'::jsonb) FROM tuan_hoc),
   'ngayNghi', (SELECT coalesce(jsonb_agg(jsonb_build_object('maNgayNghi', ma_ngay_nghi, 'ngayNghi', ngay_nghi, 'lyDo', ly_do, 'maNamHoc', ma_nam_hoc) ORDER BY ma_ngay_nghi), '[]'::jsonb) FROM ngay_nghi),
   'khoi', (SELECT coalesce(jsonb_agg(jsonb_build_object('maKhoi', ma_khoi, 'tenKhoi', ten_khoi) ORDER BY ma_khoi), '[]'::jsonb) FROM khoi),
-  'lop', (SELECT coalesce(jsonb_agg(jsonb_build_object('maLop', ma_lop, 'tenLop', ten_lop, 'maKhoi', ma_khoi, 'maNamHoc', ma_nam_hoc, 'maGiaoVien', ma_giao_vien) ORDER BY ma_lop), '[]'::jsonb) FROM lop),
+  'lop', (SELECT coalesce(jsonb_agg(jsonb_build_object('maLop', ma_lop, 'tenLop', ten_lop, 'maKhoi', ma_khoi, 'maNamHoc', ma_nam_hoc, 'maGiaoVien', ma_giao_vien, 'maLopTruoc', ma_lop_truoc) ORDER BY ma_lop), '[]'::jsonb) FROM lop),
   'monHoc', (SELECT coalesce(jsonb_agg(jsonb_build_object('maMonHoc', ma_mon_hoc, 'tenMonHoc', ten_mon_hoc) ORDER BY ma_mon_hoc), '[]'::jsonb) FROM mon_hoc),
   'ppct', (SELECT coalesce(jsonb_agg(jsonb_build_object('maPPCT', ma_ppct, 'tepPPCT', tep_ppct, 'maHocKy', ma_hoc_ky, 'maKhoi', ma_khoi, 'maMonHoc', ma_mon_hoc) ORDER BY ma_ppct), '[]'::jsonb) FROM ppct),
   'chiTietPPCT', (SELECT coalesce(jsonb_agg(jsonb_build_object('maChiTietPPCT', ma_chi_tiet_ppct, 'soThuTuTiet', so_thu_tu_tiet, 'noiDungBaiDay', noi_dung_bai_day, 'maPPCT', ma_ppct) ORDER BY ma_chi_tiet_ppct), '[]'::jsonb) FROM chi_tiet_ppct),
@@ -150,9 +165,9 @@ BEGIN
     ON CONFLICT (ma_khoi) DO UPDATE SET ten_khoi = EXCLUDED.ten_khoi;
   END IF;
   IF p ? 'lop' THEN
-    INSERT INTO lop (ma_lop, ten_lop, ma_khoi, ma_nam_hoc, ma_giao_vien)
-    SELECT ma_lop, ten_lop, ma_khoi, ma_nam_hoc, ma_giao_vien FROM jsonb_to_recordset(p->'lop'->'ghi') AS r(ma_lop text, ten_lop text, ma_khoi text, ma_nam_hoc text, ma_giao_vien text)
-    ON CONFLICT (ma_lop) DO UPDATE SET ten_lop = EXCLUDED.ten_lop, ma_khoi = EXCLUDED.ma_khoi, ma_nam_hoc = EXCLUDED.ma_nam_hoc, ma_giao_vien = EXCLUDED.ma_giao_vien;
+    INSERT INTO lop (ma_lop, ten_lop, ma_khoi, ma_nam_hoc, ma_giao_vien, ma_lop_truoc)
+    SELECT ma_lop, ten_lop, ma_khoi, ma_nam_hoc, ma_giao_vien, ma_lop_truoc FROM jsonb_to_recordset(p->'lop'->'ghi') AS r(ma_lop text, ten_lop text, ma_khoi text, ma_nam_hoc text, ma_giao_vien text, ma_lop_truoc text)
+    ON CONFLICT (ma_lop) DO UPDATE SET ten_lop = EXCLUDED.ten_lop, ma_khoi = EXCLUDED.ma_khoi, ma_nam_hoc = EXCLUDED.ma_nam_hoc, ma_giao_vien = EXCLUDED.ma_giao_vien, ma_lop_truoc = EXCLUDED.ma_lop_truoc;
   END IF;
   IF p ? 'monHoc' THEN
     INSERT INTO mon_hoc (ma_mon_hoc, ten_mon_hoc)

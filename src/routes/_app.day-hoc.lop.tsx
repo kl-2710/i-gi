@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
-import { createFileRoute } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { CalendarPlus, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ChiXem, Section } from "@/components/common/Card";
@@ -23,11 +23,14 @@ export const Route = createFileRoute("/_app/day-hoc/lop")({
   component: LopPage,
 });
 
+const CHUA_PC = "__chua";
+
 type Form = { maLop?: string | undefined; tenLop: string; maKhoi: string; maGiaoVien: string };
 
 function LopPage() {
   const { db, ix, can, namHoc, luuLop } = useApp();
   const quanLy = can("danhmuc.quanly");
+  const suaDuoc = quanLy && namHoc.trangThai !== "Đã kết thúc";
   const [form, setForm] = useState<Form | null>(null);
   const lops = useMemo(
     () => db.lop.filter((l) => l.maNamHoc === namHoc.maNamHoc),
@@ -47,8 +50,7 @@ function LopPage() {
         title="Khối – Lớp"
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Khối – Lớp" }]}
         actions={
-          quanLy &&
-          namHoc.trangThai !== "Đã kết thúc" && (
+          suaDuoc && (
             <Button onClick={() => setForm({ tenLop: "", maKhoi: "K6", maGiaoVien: "" })}>
               <Plus className="size-4" />
               Thêm lớp
@@ -58,8 +60,26 @@ function LopPage() {
       />
       {!quanLy && (
         <ChiXem>
-          Bạn chỉ được xem. Quản trị viên thêm lớp học và phân công giáo viên chủ nhiệm.
+          Bạn chỉ được xem. Ban Giám hiệu thêm, sửa lớp học và phân công giáo viên chủ nhiệm.
         </ChiXem>
+      )}
+
+      {lops.length === 0 && can("namhoc.quanly") && (
+        <div className="mb-4 flex flex-col gap-3 rounded-xl border border-primary/30 bg-primary/5 p-4 text-sm sm:flex-row sm:items-center">
+          <div className="flex-1">
+            <p className="font-medium">Năm học {namHoc.tenNamHoc} chưa có lớp</p>
+            <p className="text-xs text-muted-foreground">
+              Dùng trình khởi tạo để kết chuyển lớp từ năm học trước (6A1 → 7A1), giữ GVCN và chép
+              PPCT; hoặc thêm từng lớp.
+            </p>
+          </div>
+          <Button asChild>
+            <Link to="/day-hoc/khoi-tao-nam-hoc" search={{ nam: namHoc.maNamHoc }}>
+              <CalendarPlus className="size-4" />
+              Khởi tạo năm học
+            </Link>
+          </Button>
+        </div>
       )}
 
       <div className="grid gap-4 lg:grid-cols-2 2xl:grid-cols-4">
@@ -81,11 +101,33 @@ function LopPage() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium">
-                          {ix.gv.get(l.maGiaoVien)?.tenGiaoVien}
+                          {l.maGiaoVien ? (
+                            ix.gv.get(l.maGiaoVien)?.tenGiaoVien
+                          ) : (
+                            <span className="text-warning-foreground">Chưa phân công</span>
+                          )}
                         </p>
                         <p className="text-xs text-muted-foreground">Giáo viên chủ nhiệm</p>
                       </div>
                       {so && <SoBadge status={so.trangThai} className="hidden sm:inline-flex" />}
+                      {suaDuoc && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Sửa lớp ${l.tenLop}`}
+                          title="Sửa lớp, đổi giáo viên chủ nhiệm"
+                          onClick={() =>
+                            setForm({
+                              maLop: l.maLop,
+                              tenLop: l.tenLop,
+                              maKhoi: l.maKhoi,
+                              maGiaoVien: l.maGiaoVien ?? "",
+                            })
+                          }
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                      )}
                     </li>
                   );
                 })}
@@ -102,11 +144,15 @@ function LopPage() {
 
       <FormDialog
         open={!!form}
-        title="Thêm lớp học"
+        title={form?.maLop ? `Sửa lớp ${form.tenLop}` : "Thêm lớp học"}
         description={`Năm học ${namHoc.tenNamHoc}`}
         onClose={() => setForm(null)}
         onSave={() => {
-          const r = luuLop({ ...form!, maNamHoc: namHoc.maNamHoc });
+          const r = luuLop({
+            ...form!,
+            maGiaoVien: form!.maGiaoVien || null,
+            maNamHoc: namHoc.maNamHoc,
+          });
           (r.ok ? toast.success : toast.error)(r.message);
           if (r.ok) setForm(null);
         }}
@@ -115,7 +161,11 @@ function LopPage() {
           <>
             <div className="space-y-1.5">
               <Label>Khối</Label>
-              <Select value={form.maKhoi} onValueChange={(v) => setForm({ ...form, maKhoi: v })}>
+              <Select
+                value={form.maKhoi}
+                disabled={!!form.maLop}
+                onValueChange={(v) => setForm({ ...form, maKhoi: v })}
+              >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -140,13 +190,14 @@ function LopPage() {
             <div className="space-y-1.5 sm:col-span-2">
               <Label>Giáo viên chủ nhiệm</Label>
               <Select
-                value={form.maGiaoVien}
-                onValueChange={(v) => setForm({ ...form, maGiaoVien: v })}
+                value={form.maGiaoVien || CHUA_PC}
+                onValueChange={(v) => setForm({ ...form, maGiaoVien: v === CHUA_PC ? "" : v })}
               >
                 <SelectTrigger>
                   <SelectValue placeholder="Chọn giáo viên" />
                 </SelectTrigger>
                 <SelectContent>
+                  <SelectItem value={CHUA_PC}>Chưa phân công (bổ sung sau)</SelectItem>
                   {dsGV.map((g) => (
                     <SelectItem
                       key={g.maGiaoVien}
@@ -162,7 +213,9 @@ function LopPage() {
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Tài khoản của GVCN ở năm học hiện tại tự chuyển sang phân quyền "GVCN kiêm GVBM".
+                {form.maLop
+                  ? "Đổi GVCN khi giáo viên nghỉ (nghỉ thai sản, chuyển công tác…). Giáo viên cũ chuyển về phân quyền GVBM, giáo viên mới nhận các việc của GVCN lớp này (xác nhận tuần, xử lý đề nghị chỉnh sửa)."
+                  : 'Tài khoản của GVCN ở năm học hiện tại tự chuyển sang phân quyền "GVCN kiêm GVBM".'}
               </p>
             </div>
           </>

@@ -9,6 +9,14 @@ Lovable: **Cloud → Database → SQL editor** (dán nội dung từng tệp r�
 | 2 | `02_ham.sql` | Hàm `tai_du_lieu`, `ap_dung_thay_doi`, `lay_mat_khau`, `phien_ban` và các bảng kỹ thuật `he_thong`, `goi_tam`, `pham_vi_chinh_sua`. Chạy lại được nhiều lần (khi có bản cập nhật) mà không mất dữ liệu |
 | 3 | `03_du_lieu_khoi_tao.sql` | Phân quyền, 23 quyền, khối, môn học, tài khoản `admin` / `KhuongMai@2026` |
 
+### Cập nhật 12/2026 (CSDL đang chạy)
+
+Chạy lần lượt trong SQL editor:
+
+1. `04_cap_nhat_phan_quyen_12_2026.sql` – phân quyền mới (QTV, BGH, quyền Q24 Quản lý môn học).
+2. `02_ham.sql` (chạy lại) – cho phép lớp chưa có GVCN, thêm cột `lop.ma_lop_truoc` (lớp năm trước được
+   kết chuyển lên), ràng buộc tên lớp không trùng trong một năm học, và cập nhật hàm đọc/ghi.
+
 `02_ham.sql` và `03_du_lieu_khoi_tao.sql` được sinh tự động từ mã nguồn:
 
 ```bash

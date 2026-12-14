@@ -66,7 +66,7 @@ function TuanHocPage() {
         title="Tuần học"
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Tuần học" }]}
       />
-      {!quanLy && <ChiXem>Bạn chỉ được xem. Quản trị viên thiết lập tuần học.</ChiXem>}
+      {!quanLy && <ChiXem>Bạn chỉ được xem. Ban Giám hiệu thiết lập tuần học.</ChiXem>}
 
       <div className="mb-4 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card p-3 shadow-card">
         <Select
@@ -197,7 +197,7 @@ function TuanHocPage() {
             description={
               quanLy
                 ? 'Bấm "Đề xuất danh sách tuần" để hệ thống tạo danh sách theo thời gian học kỳ.'
-                : "Quản trị viên chưa thiết lập tuần học cho học kỳ này."
+                : "Ban Giám hiệu chưa thiết lập tuần học cho học kỳ này."
             }
           />
         </div>

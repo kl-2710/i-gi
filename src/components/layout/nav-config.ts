@@ -3,11 +3,11 @@ import {
   BookOpen,
   CalendarDays,
   CalendarOff,
+  CalendarPlus,
   CalendarRange,
   ClipboardList,
   FileSpreadsheet,
   History,
-  LayoutDashboard,
   Library,
   ListChecks,
   ShieldCheck,
@@ -32,10 +32,6 @@ export interface NavGroup {
 
 export const NAV_GROUPS: NavGroup[] = [
   {
-    label: "Tổng quan",
-    items: [{ label: "Trang chủ", to: "/dashboard", icon: LayoutDashboard, perms: [] }],
-  },
-  {
     label: "Quản lý sổ đầu bài",
     items: [
       {
@@ -53,13 +49,19 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Năm học – Học kỳ",
         to: "/day-hoc/nam-hoc",
         icon: CalendarRange,
-        perms: ["namhoc.quanly", "danhmuc.xem"],
+        perms: ["namhoc.quanly"],
+      },
+      {
+        label: "Khởi tạo năm học mới",
+        to: "/day-hoc/khoi-tao-nam-hoc",
+        icon: CalendarPlus,
+        perms: ["namhoc.quanly"],
       },
       {
         label: "Tuần học",
         to: "/day-hoc/tuan-hoc",
         icon: CalendarDays,
-        perms: ["tuanhoc.quanly", "danhmuc.xem"],
+        perms: ["tuanhoc.quanly"],
       },
       {
         label: "Ngày nghỉ",
@@ -71,19 +73,19 @@ export const NAV_GROUPS: NavGroup[] = [
         label: "Khối – Lớp",
         to: "/day-hoc/lop",
         icon: Library,
-        perms: ["danhmuc.quanly", "danhmuc.xem"],
+        perms: ["danhmuc.quanly"],
       },
       {
         label: "Môn học",
         to: "/day-hoc/mon-hoc",
         icon: ListChecks,
-        perms: ["danhmuc.quanly", "danhmuc.xem"],
+        perms: ["monhoc.quanly"],
       },
       {
         label: "Giáo viên",
         to: "/day-hoc/giao-vien",
         icon: UserSquare2,
-        perms: ["danhmuc.quanly", "danhmuc.xem"],
+        perms: ["danhmuc.xem"],
       },
       {
         label: "Phân phối chương trình",
@@ -123,3 +125,16 @@ export const NAV_GROUPS: NavGroup[] = [
     ],
   },
 ];
+
+/** Trang đầu tiên người dùng được mở (thay cho Trang chủ): mục đầu tiên trên thanh bên mà họ có quyền. */
+export function trangDau(can: (p: Permission) => boolean): string {
+  for (const g of NAV_GROUPS)
+    for (const it of g.items) if (it.perms.length === 0 || it.perms.some(can)) return it.to;
+  return "/so-dau-bai";
+}
+
+/** Các trang trong một nhóm chức năng mà người dùng được mở (dùng cho thanh điều hướng phía trên). */
+export function trangTrongNhom(nhom: string, can: (p: Permission) => boolean): NavItem[] {
+  const g = NAV_GROUPS.find((x) => x.label === nhom);
+  return g?.items.filter((it) => it.perms.length === 0 || it.perms.some(can)) ?? [];
+}
