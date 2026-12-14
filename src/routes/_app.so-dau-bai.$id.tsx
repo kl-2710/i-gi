@@ -223,6 +223,16 @@ function SoDauBaiPage() {
   if (locXL !== TAT_CA)
     tiets = tiets.filter((t) => (locXL === "" ? !t.xepLoai : t.xepLoai === locXL));
   if (locTT !== TAT_CA) tiets = tiets.filter((t) => t.trangThai === locTT);
+  // Khi lọc theo ô số liệu: số tiết thỏa mãn của từng tuần, và ngày đầu tiên của tuần trong danh sách
+  // (để bấm tuần trên thanh tuần thì cuộn tới đúng chỗ).
+  const soTietLoc = new Map<string, number>();
+  const ngayDauTuan = new Map<string, string>();
+  if (dangLocThe)
+    for (const t of tiets) {
+      const k = t.soTuan.maSoDauBaiTuan;
+      soTietLoc.set(k, (soTietLoc.get(k) ?? 0) + 1);
+      if (!ngayDauTuan.has(k)) ngayDauTuan.set(k, t.ngayDay);
+    }
   const ngays = dangLocThe
     ? [...new Set(tiets.map((t) => t.ngayDay))]
     : Array.from({ length: 5 }, (_, i) => addDays(tuan.ngayBatDau, i)).filter(
@@ -416,18 +426,28 @@ function SoDauBaiPage() {
       {/* Chọn tuần */}
       <div className="rounded-xl border border-border bg-card shadow-card">
         <div className="flex items-center gap-2 border-b border-border p-3">
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-8"
-            disabled={idx <= 0}
-            onClick={() => chonTuan(idx - 1)}
-            aria-label="Tuần trước"
-          >
-            <ChevronLeft className="size-4" />
-          </Button>
+          {!dangLocThe && (
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-8"
+              disabled={idx <= 0}
+              onClick={() => chonTuan(idx - 1)}
+              aria-label="Tuần trước"
+            >
+              <ChevronLeft className="size-4" />
+            </Button>
+          )}
           <div className="flex flex-1 gap-1 overflow-x-auto py-1">
+            {dangLocThe && soTietLoc.size === 0 && (
+              <span className="px-2 py-1 text-xs text-muted-foreground">
+                Không có tuần nào có tiết thỏa mãn.
+              </span>
+            )}
             {dsTuan.map((x, i) => {
+              // Khi lọc theo ô số liệu: chỉ hiện các tuần có tiết thỏa mãn; bấm để cuộn tới tuần đó.
+              const soLoc = soTietLoc.get(x.st.maSoDauBaiTuan) ?? 0;
+              if (dangLocThe && !soLoc) return null;
               const ts = tietTheoTuan.get(x.st.maSoDauBaiTuan) ?? [];
               const chua = x.tuan.ngayBatDau > today;
               const canSua = ts.some((t) => t.trangThai === "Chờ chỉnh sửa" || t.coDeNghiChinhSua);
@@ -443,15 +463,24 @@ function SoDauBaiPage() {
               return (
                 <button
                   key={x.st.maSoDauBaiTuan}
-                  onClick={() => chonTuan(i)}
-                  title={`Tuần ${x.tuan.soTuan}: ${fmtDate(x.tuan.ngayBatDau)} – ${fmtDate(x.tuan.ngayKetThuc)}`}
+                  onClick={() =>
+                    dangLocThe
+                      ? document
+                          .getElementById(`tuan-${x.st.maSoDauBaiTuan}`)
+                          ?.scrollIntoView({ behavior: "smooth", block: "center" })
+                      : chonTuan(i)
+                  }
+                  title={`Tuần ${x.tuan.soTuan}: ${fmtDate(x.tuan.ngayBatDau)} – ${fmtDate(x.tuan.ngayKetThuc)}${dangLocThe ? ` · ${soLoc} tiết` : ""}`}
                   className={cn(
                     "relative min-w-11 shrink-0 rounded-md border px-2 py-1 text-xs font-semibold tabular-nums transition",
                     tone,
-                    i === idx && "ring-2 ring-primary ring-offset-1",
+                    !dangLocThe && i === idx && "ring-2 ring-primary ring-offset-1",
                   )}
                 >
                   {x.tuan.soTuan}
+                  {dangLocThe && (
+                    <span className="ml-1 font-normal text-muted-foreground">· {soLoc}</span>
+                  )}
                   {hienTai && (
                     <span className="absolute -top-1 right-0.5 size-1.5 rounded-full bg-primary" />
                   )}
@@ -459,16 +488,18 @@ function SoDauBaiPage() {
               );
             })}
           </div>
-          <Button
-            variant="outline"
-            size="icon"
-            className="size-8"
-            disabled={idx >= dsTuan.length - 1}
-            onClick={() => chonTuan(idx + 1)}
-            aria-label="Tuần sau"
-          >
-            <ChevronRight className="size-4" />
-          </Button>
+          {!dangLocThe && (
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-8"
+              disabled={idx >= dsTuan.length - 1}
+              onClick={() => chonTuan(idx + 1)}
+              aria-label="Tuần sau"
+            >
+              <ChevronRight className="size-4" />
+            </Button>
+          )}
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-2 text-[11px] text-muted-foreground">
           <Legend className="bg-success/30" label="GVCN đã xác nhận" />
@@ -484,63 +515,48 @@ function SoDauBaiPage() {
 
       {/* Sổ tuần */}
       <div className="rounded-xl border border-border bg-card shadow-card">
-        <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-start lg:justify-between">
-          {dangLocThe ? (
-            <div>
-              <h2 className="text-lg font-semibold">Kết quả lọc trên toàn sổ</h2>
-              <p className="mt-1 text-xs text-muted-foreground">
-                {tiets.length} tiết thỏa mãn đồng thời:{" "}
-                {[...locThe]
-                  .map(
-                    (k) =>
-                      ({
-                        chuaXN: "chưa xác nhận",
-                        tuanChuaXN: "thuộc tuần chưa được GVCN xác nhận",
-                        choSua: "chờ chỉnh sửa",
-                        deNghi: "có đề nghị chỉnh sửa",
-                      })[k],
-                  )
-                  .join(" và ")}
-                .
-              </p>
-            </div>
-          ) : (
-            <div>
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="text-lg font-semibold">Tuần {tuan.soTuan}</h2>
-                <span className="text-sm text-muted-foreground">
-                  {fmtDate(tuan.ngayBatDau)} – {fmtDate(tuan.ngayKetThuc)}
-                </span>
-                <TuanBadge status={st.trangThai} />
+        {(!dangLocThe || laGV) && (
+          <div className="flex flex-col gap-3 border-b border-border p-4 lg:flex-row lg:items-start lg:justify-between">
+            {dangLocThe ? (
+              <span />
+            ) : (
+              <div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-semibold">Tuần {tuan.soTuan}</h2>
+                  <span className="text-sm text-muted-foreground">
+                    {fmtDate(tuan.ngayBatDau)} – {fmtDate(tuan.ngayKetThuc)}
+                  </span>
+                  <TuanBadge status={st.trangThai} />
+                </div>
+                {st.thoiDiemXacNhanGVCN && (
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    GVCN xác nhận lúc {fmtDateTime(st.thoiDiemXacNhanGVCN)}
+                  </p>
+                )}
               </div>
-              {st.thoiDiemXacNhanGVCN && (
-                <p className="mt-1 text-xs text-muted-foreground">
-                  GVCN xác nhận lúc {fmtDateTime(st.thoiDiemXacNhanGVCN)}
-                </p>
+            )}
+            <div className="flex flex-wrap items-center gap-3">
+              {laGV && (
+                <label className="flex items-center gap-2 text-sm">
+                  <Switch checked={cuaToi} onCheckedChange={setCuaToi} />
+                  Chỉ tiết của tôi
+                </label>
+              )}
+              {!dangLocThe && laGVCN && st.trangThai === "Chưa xác nhận" && (
+                <Button
+                  disabled={!dk.every((x) => x.ok)}
+                  onClick={() => {
+                    const r = app.xacNhanTuan(st.maSoDauBaiTuan);
+                    (r.ok ? toast.success : toast.error)(r.message);
+                  }}
+                >
+                  <CheckCheck className="size-4" />
+                  Xác nhận tuần
+                </Button>
               )}
             </div>
-          )}
-          <div className="flex flex-wrap items-center gap-3">
-            {laGV && (
-              <label className="flex items-center gap-2 text-sm">
-                <Switch checked={cuaToi} onCheckedChange={setCuaToi} />
-                Chỉ tiết của tôi
-              </label>
-            )}
-            {!dangLocThe && laGVCN && st.trangThai === "Chưa xác nhận" && (
-              <Button
-                disabled={!dk.every((x) => x.ok)}
-                onClick={() => {
-                  const r = app.xacNhanTuan(st.maSoDauBaiTuan);
-                  (r.ok ? toast.success : toast.error)(r.message);
-                }}
-              >
-                <CheckCheck className="size-4" />
-                Xác nhận tuần
-              </Button>
-            )}
           </div>
-        </div>
+        )}
         <div className="flex flex-wrap items-center gap-2 border-b border-border px-4 py-2.5">
           <Filter className="size-4 text-muted-foreground" />
           <LocChon
@@ -621,6 +637,13 @@ function SoDauBaiPage() {
                     lyDoNghi={nghi.get(ngay)}
                     homNay={ngay === today}
                     tuan={dangLocThe ? rows[0]?.tuan.soTuan : undefined}
+                    idTuan={
+                      dangLocThe &&
+                      rows[0] &&
+                      ngayDauTuan.get(rows[0].soTuan.maSoDauBaiTuan) === ngay
+                        ? `tuan-${rows[0].soTuan.maSoDauBaiTuan}`
+                        : undefined
+                    }
                   >
                     {rows.map((t) => (
                       <TietRow
@@ -890,17 +913,25 @@ function FragmentDay({
   lyDoNghi,
   homNay,
   tuan,
+  idTuan,
   children,
 }: {
   ngay: string;
   lyDoNghi?: string | undefined;
   homNay: boolean;
   tuan?: number | undefined;
+  idTuan?: string | undefined;
   children: React.ReactNode;
 }) {
   return (
     <>
-      <tr className={cn("border-t border-border", homNay ? "bg-primary/5" : "bg-surface")}>
+      <tr
+        id={idTuan}
+        className={cn(
+          "scroll-mt-24 border-t border-border",
+          homNay ? "bg-primary/5" : "bg-surface",
+        )}
+      >
         <td colSpan={7} className="px-3 py-1.5 text-xs font-semibold text-foreground">
           {tuan !== undefined && <span className="mr-2 text-primary">Tuần {tuan}</span>}
           {THU_LABEL[thuCua(ngay)]}, {fmtDate(ngay)}
