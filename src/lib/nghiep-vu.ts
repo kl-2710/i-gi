@@ -114,6 +114,10 @@ export interface HanhDong {
   themNgayNghi: (f: { ngays: string[]; lyDo: string; maNamHoc: string }) => KetQua;
   /** Xóa một hoặc một chuỗi ngày nghỉ. */
   xoaNgayNghi: (ma: string[]) => KetQua;
+  /** Sửa một đợt nghỉ: thay các ngày cũ (ma) bằng danh sách ngày mới, cùng lý do mới. */
+  suaNgayNghi: (f: { ma: string[]; ngays: string[]; lyDo: string; maNamHoc: string }) => KetQua;
+  /** Xóa lớp chưa có thời khóa biểu, sổ đầu bài. */
+  xoaLop: (maLop: string) => KetQua;
   luuLop: (f: {
     maLop?: string | undefined;
     tenLop: string;
@@ -731,7 +735,104 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
     };
   };
 
+  const suaNgayNghi: HanhDong["suaNgayNghi"] = (f) => {
+    const d = ref.current;
+    const nh = d.namHoc.find((n) => n.maNamHoc === f.maNamHoc);
+    if (!nh) return { ok: false, message: "Chưa chọn năm học." };
+    const cu = d.ngayNghi
+      .filter((x) => f.ma.includes(x.maNgayNghi))
+      .sort((x, y) => x.ngayNghi.localeCompare(y.ngayNghi));
+    if (!cu.length || cu.length !== new Set(f.ma).size)
+      return { ok: false, message: "Không tìm thấy ngày nghỉ cần sửa." };
+    const ngays = [...new Set(f.ngays.filter(Boolean))].sort();
+    if (!ngays.length) return { ok: false, message: "Chưa chọn ngày nghỉ." };
+    const lyDo = f.lyDo.trim();
+    if (!lyDo) return { ok: false, message: "Chưa nhập lý do nghỉ." };
+    if (ngays.some((x) => x < nh.ngayBatDau || x > nh.ngayKetThuc))
+      return { ok: false, message: "Ngày nghỉ phải nằm trong năm học." };
+    const conLai = d.ngayNghi.filter((x) => !f.ma.includes(x.maNgayNghi));
+    const trung = ngays.filter((x) => conLai.some((n) => n.ngayNghi === x));
+    if (trung.length)
+      return {
+        ok: false,
+        message: `Đã có trong danh sách: ${trung.map((x) => fmtDate(x)).join(", ")}.`,
+      };
+    if (
+      cu.length === ngays.length &&
+      cu.every((x, i) => x.ngayNghi === ngays[i]) &&
+      cu[0]!.lyDo === lyDo
+    )
+      return { ok: true, message: "Không có thay đổi." };
+    // Giữ mã của các ngày cũ theo thứ tự, ngày thêm ra lấy mã mới.
+    const dsMa = d.ngayNghi.map((x) => x.maNgayNghi);
+    let them = 0;
+    const moi = ngays.map((x, i) => ({
+      maNgayNghi: cu[i]?.maNgayNghi ?? maThu(dsMa, "NN", 4, them++),
+      ngayNghi: x,
+      lyDo,
+      maNamHoc: f.maNamHoc,
+    }));
+    const { db: next, dieuChinh } = capNhatSauThayDoi(
+      { ...d, ngayNghi: [...conLai, ...moi] },
+      f.maNamHoc,
+    );
+    const khoang = (ds: string[]) =>
+      ds.length === 1
+        ? fmtDate(ds[0])
+        : `${fmtDate(ds[0])} – ${fmtDate(ds.at(-1))} (${ds.length} ngày)`;
+    commit(next, {
+      hanhDong: "Sửa ngày nghỉ",
+      doiTuong: "NGAY_NGHI",
+      maDoiTuong:
+        moi.length === 1 ? moi[0]!.maNgayNghi : `${moi[0]!.maNgayNghi}…${moi.at(-1)!.maNgayNghi}`,
+      noiDung: `${khoang(cu.map((x) => x.ngayNghi))} – ${cu[0]!.lyDo} → ${khoang(ngays)} – ${lyDo}`,
+    });
+    return {
+      ok: true,
+      message: dieuChinh
+        ? 'Đã sửa ngày nghỉ và điều chỉnh các tiết "Chưa ghi" bị ảnh hưởng.'
+        : "Đã sửa ngày nghỉ.",
+    };
+  };
+
   // -------------------------------------------------------------- Danh mục
+  const xoaLop: HanhDong["xoaLop"] = (maLop) => {
+    const d = ref.current;
+    const l = d.lop.find((x) => x.maLop === maLop);
+    if (!l) return { ok: false, message: "Không tìm thấy lớp." };
+    const nh = d.namHoc.find((n) => n.maNamHoc === l.maNamHoc);
+    if (nh && nh.ngayKetThuc < todayISO())
+      return { ok: false, message: `Năm học ${nh.tenNamHoc} đã kết thúc, không xóa lớp được.` };
+    if (d.soDauBai.some((s) => s.maLop === maLop))
+      return {
+        ok: false,
+        message: `Không xóa được: lớp ${l.tenLop} đã có sổ đầu bài (đã hình thành tiết dạy).`,
+      };
+    const soTKB = d.chiTietTKB.filter((c) => c.maLop === maLop).length;
+    if (soTKB)
+      return {
+        ok: false,
+        message: `Không xóa được: lớp ${l.tenLop} có ${soTKB} tiết trong thời khóa biểu. Nhập lại TKB không có lớp này trước.`,
+      };
+    const lop = d.lop
+      .filter((x) => x.maLop !== maLop)
+      .map((x) => (x.maLopTruoc === maLop ? { ...x, maLopTruoc: null } : x));
+    const homNay = todayISO();
+    const nhHT =
+      d.namHoc.find((n) => n.ngayBatDau <= homNay && homNay <= n.ngayKetThuc)?.maNamHoc ??
+      l.maNamHoc;
+    commit(
+      { ...d, lop, taiKhoan: dongBoVaiTro(d, lop, nhHT, [l.maGiaoVien]) },
+      {
+        hanhDong: "Xóa lớp",
+        doiTuong: "LOP",
+        maDoiTuong: maLop,
+        noiDung: `${l.tenLop} năm học ${nh?.tenNamHoc ?? ""} – GVCN ${tenGV(d, l.maGiaoVien)}`,
+      },
+    );
+    return { ok: true, message: `Đã xóa lớp ${l.tenLop}.` };
+  };
+
   const luuLop: HanhDong["luuLop"] = (f) => {
     const d = ref.current;
     const ten = f.tenLop.trim().toUpperCase();
@@ -1636,7 +1737,9 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
     luuTuanHoc,
     themNgayNghi,
     xoaNgayNghi,
+    suaNgayNghi,
     luuLop,
+    xoaLop,
     khoiTaoNamHoc,
     luuMonHoc,
     xoaMonHoc,

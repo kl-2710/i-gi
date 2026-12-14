@@ -288,6 +288,8 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
       themNgayNghi: tao("themNgayNghi"),
       xoaNgayNghi: tao("xoaNgayNghi"),
       luuLop: tao("luuLop"),
+      xoaLop: tao("xoaLop"),
+      suaNgayNghi: tao("suaNgayNghi"),
       khoiTaoNamHoc: tao("khoiTaoNamHoc"),
       luuMonHoc: tao("luuMonHoc"),
       xoaMonHoc: tao("xoaMonHoc"),

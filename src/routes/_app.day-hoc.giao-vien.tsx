@@ -9,14 +9,13 @@ import { useApp } from "@/lib/app-state";
 import { norm } from "@/lib/csv";
 import { ROLE_LABEL } from "@/lib/types";
 
-type ThuTu = "ma-tang" | "ma-giam" | "ten-tang" | "ten-giam" | "mon-tang" | "tiet-giam";
+type ThuTu = "ma-tang" | "ma-giam" | "ten-tang" | "ten-giam" | "mon-tang";
 const THU_TU: { value: ThuTu; label: string }[] = [
   { value: "ma-tang", label: "Mã giáo viên tăng dần" },
   { value: "ma-giam", label: "Mã giáo viên giảm dần" },
   { value: "ten-tang", label: "Họ tên A → Z" },
   { value: "ten-giam", label: "Họ tên Z → A" },
   { value: "mon-tang", label: "Môn dạy A → Z" },
-  { value: "tiet-giam", label: "Nhiều tiết/tuần nhất" },
 ];
 
 /** Sắp xếp tên tiếng Việt theo tên riêng (chữ cuối), rồi tới họ đệm. */
@@ -68,7 +67,6 @@ function GiaoVienPage() {
       "ten-giam": (a, b) => theoTen(b.g.tenGiaoVien, a.g.tenGiaoVien),
       "mon-tang": (a, b) =>
         (a.mon[0] ?? "\uffff").localeCompare(b.mon[0] ?? "\uffff", "vi") || ma(a, b),
-      "tiet-giam": (a, b) => b.soTiet - a.soTiet || ma(a, b),
     };
     return rows
       .filter(
@@ -107,12 +105,11 @@ function GiaoVienPage() {
             "Họ và tên",
             "Môn dạy",
             "Lớp dạy",
-            "Tiết/tuần",
             "Chủ nhiệm",
             "Phân quyền",
             "Tài khoản",
           ]}
-          minWidth={980}
+          minWidth={900}
         >
           {loc.map((r) => (
             <tr key={r.g.maGiaoVien} className="hover:bg-muted/30">
@@ -120,7 +117,6 @@ function GiaoVienPage() {
               <Td className="font-medium">{r.g.tenGiaoVien}</Td>
               <Td>{r.mon.join(", ") || "—"}</Td>
               <Td className="text-xs text-muted-foreground">{r.lop.join(", ") || "—"}</Td>
-              <Td className="tabular-nums">{r.soTiet || "—"}</Td>
               <Td>{r.cn ? <Pill tone="warning">{r.cn.tenLop}</Pill> : "—"}</Td>
               <Td className="text-xs">{ROLE_LABEL[r.tk.maPhanQuyen]}</Td>
               <Td>

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { CalendarDays, CalendarOff, CalendarRange, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, CalendarOff, CalendarRange, Pencil, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ChiXem, Section } from "@/components/common/Card";
@@ -76,6 +76,7 @@ function NgayNghiPage() {
   const quanLy = can("ngaynghi.quanly");
   const [mo, setMo] = useState(false);
   const [xoa, setXoa] = useState<NgayNghi[] | null>(null);
+  const [sua, setSua] = useState<NgayNghi[] | null>(null);
 
   const ds = useMemo(
     () =>
@@ -162,15 +163,28 @@ function NgayNghiPage() {
                         )}
                       </div>
                       {quanLy && (
-                        <Button
-                          size="icon"
-                          variant="ghost"
-                          className="size-8 text-muted-foreground hover:text-destructive"
-                          title={nhieu ? "Xóa đợt nghỉ" : "Xóa"}
-                          onClick={() => setXoa(d)}
-                        >
-                          <Trash2 className="size-4" />
-                        </Button>
+                        <div className="flex shrink-0">
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-8 text-muted-foreground hover:text-primary"
+                            title={nhieu ? "Sửa đợt nghỉ" : "Sửa"}
+                            aria-label={`Sửa ngày nghỉ ${dau.lyDo}`}
+                            onClick={() => setSua(d)}
+                          >
+                            <Pencil className="size-4" />
+                          </Button>
+                          <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-8 text-muted-foreground hover:text-destructive"
+                            title={nhieu ? "Xóa đợt nghỉ" : "Xóa"}
+                            aria-label={`Xóa ngày nghỉ ${dau.lyDo}`}
+                            onClick={() => setXoa(d)}
+                          >
+                            <Trash2 className="size-4" />
+                          </Button>
+                        </div>
                       )}
                     </li>
                   );
@@ -182,6 +196,15 @@ function NgayNghiPage() {
       )}
 
       {mo && <ThemNgayNghiDialog namHoc={namHoc} daCo={ds} onClose={() => setMo(false)} />}
+      {sua && (
+        <ThemNgayNghiDialog
+          key={sua[0]!.maNgayNghi}
+          namHoc={namHoc}
+          daCo={ds}
+          sua={sua}
+          onClose={() => setSua(null)}
+        />
+      )}
 
       <AlertDialog open={!!xoa} onOpenChange={(v) => !v && setXoa(null)}>
         <AlertDialogContent>
@@ -213,23 +236,30 @@ function NgayNghiPage() {
   );
 }
 
+/** Thêm ngày nghỉ, hoặc sửa một đợt nghỉ đã có (truyền `sua`: các ngày của đợt đó). */
 function ThemNgayNghiDialog({
   namHoc,
   daCo,
+  sua,
   onClose,
 }: {
   namHoc: NamHoc;
   daCo: NgayNghi[];
+  sua?: NgayNghi[] | undefined;
   onClose: () => void;
 }) {
-  const { themNgayNghi } = useApp();
-  const [cheDo, setCheDo] = useState<"mot" | "chuoi">("mot");
-  const [tu, setTu] = useState("");
-  const [den, setDen] = useState("");
-  const [boCuoiTuan, setBoCuoiTuan] = useState(true);
-  const [lyDo, setLyDo] = useState("");
+  const { themNgayNghi, suaNgayNghi } = useApp();
+  const [cheDo, setCheDo] = useState<"mot" | "chuoi">(sua && sua.length > 1 ? "chuoi" : "mot");
+  const [tu, setTu] = useState(sua?.[0]?.ngayNghi ?? "");
+  const [den, setDen] = useState(sua && sua.length > 1 ? sua.at(-1)!.ngayNghi : "");
+  const [boCuoiTuan, setBoCuoiTuan] = useState(!sua?.some((n) => cuoiTuan(n.ngayNghi)));
+  const [lyDo, setLyDo] = useState(sua?.[0]?.lyDo ?? "");
 
-  const coSan = useMemo(() => new Set(daCo.map((n) => n.ngayNghi)), [daCo]);
+  // Khi sửa, các ngày của chính đợt đang sửa không tính là "đã có".
+  const coSan = useMemo(() => {
+    const boQua = new Set(sua?.map((n) => n.maNgayNghi));
+    return new Set(daCo.filter((n) => !boQua.has(n.maNgayNghi)).map((n) => n.ngayNghi));
+  }, [daCo, sua]);
 
   // Danh sách ngày sẽ thêm + các cảnh báo để người dùng thấy trước khi lưu.
   const xemTruoc = useMemo(() => {
@@ -269,7 +299,14 @@ function ThemNgayNghiDialog({
       toast.error(xemTruoc.loi[0] ?? "Chưa chọn ngày nghỉ.");
       return;
     }
-    const r = themNgayNghi({ ngays: xemTruoc.ngays, lyDo, maNamHoc: namHoc.maNamHoc });
+    const r = sua
+      ? suaNgayNghi({
+          ma: sua.map((n) => n.maNgayNghi),
+          ngays: xemTruoc.ngays,
+          lyDo,
+          maNamHoc: namHoc.maNamHoc,
+        })
+      : themNgayNghi({ ngays: xemTruoc.ngays, lyDo, maNamHoc: namHoc.maNamHoc });
     (r.ok ? toast.success : toast.error)(r.message);
     if (r.ok) onClose();
   };
@@ -278,7 +315,9 @@ function ThemNgayNghiDialog({
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Thêm ngày nghỉ</DialogTitle>
+          <DialogTitle>
+            {sua ? (sua.length > 1 ? "Sửa đợt nghỉ" : "Sửa ngày nghỉ") : "Thêm ngày nghỉ"}
+          </DialogTitle>
           <DialogDescription>
             Năm học {namHoc.tenNamHoc} ({fmtDate(namHoc.ngayBatDau)} – {fmtDate(namHoc.ngayKetThuc)}
             )
@@ -386,7 +425,8 @@ function ThemNgayNghiDialog({
             ) : (
               <>
                 <p className="font-medium">
-                  Sẽ thêm {xemTruoc.ngays.length} ngày nghỉ
+                  {sua ? "Sau khi sửa: " : "Sẽ thêm "}
+                  {xemTruoc.ngays.length} ngày nghỉ
                   {xemTruoc.boQua.length > 0 &&
                     ` · bỏ qua ${xemTruoc.boQua.length} ngày đã có trong danh sách`}
                 </p>
@@ -419,7 +459,11 @@ function ThemNgayNghiDialog({
             Hủy
           </Button>
           <Button onClick={luu} disabled={!tu || xemTruoc.loi.length > 0}>
-            {xemTruoc.ngays.length > 1 ? `Lưu ${xemTruoc.ngays.length} ngày nghỉ` : "Lưu"}
+            {sua
+              ? "Lưu thay đổi"
+              : xemTruoc.ngays.length > 1
+                ? `Lưu ${xemTruoc.ngays.length} ngày nghỉ`
+                : "Lưu"}
           </Button>
         </DialogFooter>
       </DialogContent>
