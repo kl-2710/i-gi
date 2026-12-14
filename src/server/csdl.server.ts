@@ -4,6 +4,7 @@
  * - ghiThayDoi: ghi một gói thay đổi, kiểm tra phiên bản để không ghi đè thao tác của người khác.
  * - locTheoVaiTro: chỉ trả về phần dữ liệu người dùng được phép xem.
  */
+import { trangThaiTheoNgay } from "@/lib/date";
 import { supabaseAdmin } from "@/integrations/supabase/client.server";
 import type { Database } from "@/lib/db";
 import {
@@ -67,6 +68,9 @@ function chuanHoa(raw: Record<string, unknown>): Bo {
       }
       if (b === "phanQuyen")
         r["quyen"] = ((r["quyen"] ?? []) as string[]).map((m) => KHOA_QUYEN[m]).filter(Boolean);
+      // Trạng thái năm học, học kỳ luôn tính theo ngày hôm nay (giá trị lưu trong CSDL có thể đã cũ).
+      if ((b === "namHoc" || b === "hocKy") && r["ngayBatDau"] && r["ngayKetThuc"])
+        r["trangThai"] = trangThaiTheoNgay(String(r["ngayBatDau"]), String(r["ngayKetThuc"]));
       return r;
     });
   }

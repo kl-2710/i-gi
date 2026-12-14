@@ -79,7 +79,7 @@ export function ChuaCoHocKy() {
     <div className="rounded-xl border border-border bg-card shadow-card">
       <EmptyState
         title="Năm học chưa có học kỳ"
-        description="Quản trị viên cần thêm học kỳ ở trang Năm học – Học kỳ trước khi thiết lập dữ liệu này."
+        description="Ban Giám hiệu cần thêm học kỳ ở trang Năm học – Học kỳ trước khi thiết lập dữ liệu này."
       />
     </div>
   );

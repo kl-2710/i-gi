@@ -22,7 +22,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { TietBadge } from "@/components/common/StatusBadge";
 import { useApp, type LoiTiet, type TietView } from "@/lib/app-state";
-import { fmtDate, fmtDateTime, GIO_TIET, ketThucTiet, THU_LABEL } from "@/lib/date";
+import { fmtDate, fmtDateTime, ketThucTiet, THU_LABEL } from "@/lib/date";
 import { XEP_LOAI, type XepLoai } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -73,19 +73,16 @@ export function TietDialog({ tiet, onClose }: { tiet: TietView | null; onClose: 
             <TietBadge status={tiet.trangThai} />
           </DialogTitle>
           <DialogDescription>
-            {THU_LABEL[tiet.thu]}, {fmtDate(tiet.ngayDay)} · Tiết {tiet.tiet} (
-            {GIO_TIET[tiet.tiet]?.bd}–{GIO_TIET[tiet.tiet]?.kt}) · Tuần {tiet.tuan.soTuan}
+            {THU_LABEL[tiet.thu]}, {fmtDate(tiet.ngayDay)} · Tiết {tiet.tiet} · Tuần{" "}
+            {tiet.tuan.soTuan}
           </DialogDescription>
         </DialogHeader>
 
         <div className="grid gap-3 rounded-lg border border-border bg-surface p-3 text-sm sm:grid-cols-[auto_1fr]">
-          <span className="text-muted-foreground">Nội dung (PPCT)</span>
-          <span>
-            <span className="mr-1.5 rounded bg-primary/10 px-1.5 py-0.5 text-xs font-semibold text-primary">
-              Tiết {tiet.soThuTuTiet}
-            </span>
-            {tiet.noiDungBaiDay}
-          </span>
+          <span className="text-muted-foreground">Nội dung bài dạy</span>
+          <span>{tiet.noiDungBaiDay}</span>
+          <span className="text-muted-foreground">Tiết theo PPCT</span>
+          <span className="tabular-nums">{tiet.soThuTuTiet}</span>
           <span className="text-muted-foreground">Giáo viên</span>
           <span>{tiet.gv?.tenGiaoVien ?? "—"}</span>
           {tiet.thoiDiemXacNhan && (

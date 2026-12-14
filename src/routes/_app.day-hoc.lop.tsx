@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus } from "lucide-react";
+import { Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/common/PageHeader";
 import { ChiXem, Section } from "@/components/common/Card";
@@ -28,6 +28,7 @@ type Form = { maLop?: string | undefined; tenLop: string; maKhoi: string; maGiao
 function LopPage() {
   const { db, ix, can, namHoc, luuLop } = useApp();
   const quanLy = can("danhmuc.quanly");
+  const suaDuoc = quanLy && namHoc.trangThai !== "Đã kết thúc";
   const [form, setForm] = useState<Form | null>(null);
   const lops = useMemo(
     () => db.lop.filter((l) => l.maNamHoc === namHoc.maNamHoc),
@@ -47,8 +48,7 @@ function LopPage() {
         title="Khối – Lớp"
         crumbs={[{ label: "Thiết lập dạy học" }, { label: "Khối – Lớp" }]}
         actions={
-          quanLy &&
-          namHoc.trangThai !== "Đã kết thúc" && (
+          suaDuoc && (
             <Button onClick={() => setForm({ tenLop: "", maKhoi: "K6", maGiaoVien: "" })}>
               <Plus className="size-4" />
               Thêm lớp
@@ -58,7 +58,7 @@ function LopPage() {
       />
       {!quanLy && (
         <ChiXem>
-          Bạn chỉ được xem. Quản trị viên thêm lớp học và phân công giáo viên chủ nhiệm.
+          Bạn chỉ được xem. Ban Giám hiệu thêm, sửa lớp học và phân công giáo viên chủ nhiệm.
         </ChiXem>
       )}
 
@@ -86,6 +86,24 @@ function LopPage() {
                         <p className="text-xs text-muted-foreground">Giáo viên chủ nhiệm</p>
                       </div>
                       {so && <SoBadge status={so.trangThai} className="hidden sm:inline-flex" />}
+                      {suaDuoc && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          aria-label={`Sửa lớp ${l.tenLop}`}
+                          title="Sửa lớp, đổi giáo viên chủ nhiệm"
+                          onClick={() =>
+                            setForm({
+                              maLop: l.maLop,
+                              tenLop: l.tenLop,
+                              maKhoi: l.maKhoi,
+                              maGiaoVien: l.maGiaoVien,
+                            })
+                          }
+                        >
+                          <Pencil className="size-4" />
+                        </Button>
+                      )}
                     </li>
                   );
                 })}
@@ -102,7 +120,7 @@ function LopPage() {
 
       <FormDialog
         open={!!form}
-        title="Thêm lớp học"
+        title={form?.maLop ? `Sửa lớp ${form.tenLop}` : "Thêm lớp học"}
         description={`Năm học ${namHoc.tenNamHoc}`}
         onClose={() => setForm(null)}
         onSave={() => {
@@ -115,7 +133,11 @@ function LopPage() {
           <>
             <div className="space-y-1.5">
               <Label>Khối</Label>
-              <Select value={form.maKhoi} onValueChange={(v) => setForm({ ...form, maKhoi: v })}>
+              <Select
+                value={form.maKhoi}
+                disabled={!!form.maLop}
+                onValueChange={(v) => setForm({ ...form, maKhoi: v })}
+              >
                 <SelectTrigger>
                   <SelectValue />
                 </SelectTrigger>
@@ -162,7 +184,9 @@ function LopPage() {
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">
-                Tài khoản của GVCN ở năm học hiện tại tự chuyển sang phân quyền "GVCN kiêm GVBM".
+                {form.maLop
+                  ? "Đổi GVCN khi giáo viên nghỉ (nghỉ thai sản, chuyển công tác…). Giáo viên cũ chuyển về phân quyền GVBM, giáo viên mới nhận các việc của GVCN lớp này (xác nhận tuần, xử lý đề nghị chỉnh sửa)."
+                  : 'Tài khoản của GVCN ở năm học hiện tại tự chuyển sang phân quyền "GVCN kiêm GVBM".'}
               </p>
             </div>
           </>

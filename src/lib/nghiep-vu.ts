@@ -108,6 +108,8 @@ export interface HanhDong {
     maNamHoc: string;
     maGiaoVien: string;
   }) => KetQua;
+  luuMonHoc: (f: { maMonHoc: string; tenMonHoc: string; moi: boolean }) => KetQua;
+  xoaMonHoc: (maMonHoc: string) => KetQua;
   nhapPPCT: (f: {
     maHocKy: string;
     maKhoi: string;
@@ -706,6 +708,9 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
         ok: false,
         message: `Giáo viên đã chủ nhiệm lớp ${trung.tenLop} trong năm học này.`,
       };
+    const nhLop = d.namHoc.find((n) => n.maNamHoc === f.maNamHoc);
+    if (nhLop && nhLop.ngayKetThuc < todayISO())
+      return { ok: false, message: `Năm học ${nhLop.tenNamHoc} đã kết thúc, không sửa lớp được.` };
     const ma = f.maLop ?? `${ten}-${f.maNamHoc.slice(2)}`;
     const row: Lop = {
       maLop: ma,
@@ -714,17 +719,22 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
       maNamHoc: f.maNamHoc,
       maGiaoVien: f.maGiaoVien,
     };
+    const cu = f.maLop ? d.lop.find((l) => l.maLop === f.maLop) : undefined;
     let lop = f.maLop ? d.lop.map((l) => (l.maLop === ma ? row : l)) : [...d.lop, row];
-    // Đồng bộ phân quyền: giáo viên đang chủ nhiệm ở năm học hiện tại dùng phân quyền GVCN kiêm GVBM.
-    const nhHT = d.namHoc.find((n) => n.trangThai === "Đang diễn ra")?.maNamHoc;
+    // Đồng bộ phân quyền: chỉ xét GVCN cũ và GVCN mới của lớp này. Giáo viên đang chủ nhiệm một lớp ở
+    // năm học hiện tại (tính theo ngày, không theo trạng thái đã lưu) dùng phân quyền GVCN kiêm GVBM.
+    const homNay = todayISO();
+    const nhHT =
+      d.namHoc.find((n) => n.ngayBatDau <= homNay && homNay <= n.ngayKetThuc)?.maNamHoc ??
+      f.maNamHoc;
     const chuNhiem = new Set(lop.filter((l) => l.maNamHoc === nhHT).map((l) => l.maGiaoVien));
+    const lienQuan = new Set([f.maGiaoVien, cu?.maGiaoVien].filter(Boolean));
     const taiKhoan = d.taiKhoan.map((t) => {
       if (t.maPhanQuyen !== "GVBM" && t.maPhanQuyen !== "GVCN") return t;
-      const gv = d.giaoVien.find((g) => g.maTaiKhoan === t.maTaiKhoan)!;
-      return {
-        ...t,
-        maPhanQuyen: chuNhiem.has(gv.maGiaoVien) ? ("GVCN" as const) : ("GVBM" as const),
-      };
+      const gv = d.giaoVien.find((g) => g.maTaiKhoan === t.maTaiKhoan);
+      if (!gv || !lienQuan.has(gv.maGiaoVien)) return t;
+      const moi = chuNhiem.has(gv.maGiaoVien) ? ("GVCN" as const) : ("GVBM" as const);
+      return moi === t.maPhanQuyen ? t : { ...t, maPhanQuyen: moi };
     });
     lop = lop.sort(
       (a, b) => a.maNamHoc.localeCompare(b.maNamHoc) || a.tenLop.localeCompare(b.tenLop),
@@ -735,10 +745,72 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
         hanhDong: f.maLop ? "Cập nhật lớp" : "Thêm lớp",
         doiTuong: "LOP",
         maDoiTuong: ma,
-        noiDung: `${ten} – GVCN ${d.giaoVien.find((g) => g.maGiaoVien === f.maGiaoVien)?.tenGiaoVien}`,
+        noiDung:
+          cu && cu.maGiaoVien !== f.maGiaoVien
+            ? `${ten} – đổi GVCN: ${d.giaoVien.find((g) => g.maGiaoVien === cu.maGiaoVien)?.tenGiaoVien} → ${d.giaoVien.find((g) => g.maGiaoVien === f.maGiaoVien)?.tenGiaoVien}`
+            : `${ten} – GVCN ${d.giaoVien.find((g) => g.maGiaoVien === f.maGiaoVien)?.tenGiaoVien}`,
       },
     );
     return { ok: true, message: `Đã lưu lớp ${ten}.` };
+  };
+
+  // -------------------------------------------------------------- Môn học (BGH)
+  const luuMonHoc: HanhDong["luuMonHoc"] = (f) => {
+    const d = ref.current;
+    const ma = f.maMonHoc.trim().toUpperCase();
+    const ten = f.tenMonHoc.trim().replace(/\s+/g, " ");
+    if (!/^[A-Z0-9_]{1,10}$/.test(ma))
+      return {
+        ok: false,
+        message: "Mã môn gồm chữ in hoa không dấu, số, tối đa 10 ký tự (vd. TOAN).",
+      };
+    if (ten.length < 2 || ten.length > 100)
+      return { ok: false, message: "Tên môn học từ 2 đến 100 ký tự." };
+    const cu = d.monHoc.find((m) => m.maMonHoc === ma);
+    if (f.moi && cu) return { ok: false, message: `Mã môn ${ma} đã tồn tại (${cu.tenMonHoc}).` };
+    if (!f.moi && !cu) return { ok: false, message: "Không tìm thấy môn học." };
+    const trungTen = d.monHoc.find(
+      (m) => m.maMonHoc !== ma && m.tenMonHoc.toLowerCase() === ten.toLowerCase(),
+    );
+    if (trungTen) return { ok: false, message: `Tên môn đã dùng cho mã ${trungTen.maMonHoc}.` };
+    if (cu && cu.tenMonHoc === ten) return { ok: true, message: "Không có thay đổi." };
+    const row = { maMonHoc: ma, tenMonHoc: ten };
+    const monHoc = (cu ? d.monHoc.map((m) => (m.maMonHoc === ma ? row : m)) : [...d.monHoc, row])
+      .slice()
+      .sort((a, b) => a.maMonHoc.localeCompare(b.maMonHoc));
+    commit(
+      { ...d, monHoc },
+      {
+        hanhDong: cu ? "Cập nhật môn học" : "Thêm môn học",
+        doiTuong: "MON_HOC",
+        maDoiTuong: ma,
+        noiDung: cu ? `${ma}: ${cu.tenMonHoc} → ${ten}` : `${ma} – ${ten}`,
+      },
+    );
+    return { ok: true, message: cu ? `Đã cập nhật môn ${ten}.` : `Đã thêm môn ${ten}.` };
+  };
+
+  const xoaMonHoc: HanhDong["xoaMonHoc"] = (ma) => {
+    const d = ref.current;
+    const m = d.monHoc.find((x) => x.maMonHoc === ma);
+    if (!m) return { ok: false, message: "Không tìm thấy môn học." };
+    const soPPCT = d.ppct.filter((p) => p.maMonHoc === ma).length;
+    const soTKB = d.chiTietTKB.filter((c) => c.maMonHoc === ma).length;
+    if (soPPCT || soTKB)
+      return {
+        ok: false,
+        message: `Không xóa được: môn ${m.tenMonHoc} đã có ${soPPCT} PPCT và ${soTKB} tiết trong thời khóa biểu.`,
+      };
+    commit(
+      { ...d, monHoc: d.monHoc.filter((x) => x.maMonHoc !== ma) },
+      {
+        hanhDong: "Xóa môn học",
+        doiTuong: "MON_HOC",
+        maDoiTuong: ma,
+        noiDung: `${ma} – ${m.tenMonHoc}`,
+      },
+    );
+    return { ok: true, message: `Đã xóa môn ${m.tenMonHoc}.` };
   };
 
   // -------------------------------------------------------------- PPCT, TKB (HĐ22–HĐ37)
@@ -1372,6 +1444,8 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
     themNgayNghi,
     xoaNgayNghi,
     luuLop,
+    luuMonHoc,
+    xoaMonHoc,
     nhapPPCT,
     nhapTKB,
     hinhThanhTietDay,

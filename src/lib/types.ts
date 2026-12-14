@@ -47,7 +47,8 @@ export type Permission =
   | "sodaubai.khoa"
   | "sodaubai.mokhoa"
   | "baocao.xem"
-  | "baocao.xuat";
+  | "baocao.xuat"
+  | "monhoc.quanly";
 
 export interface Quyen {
   maQuyen: Permission;

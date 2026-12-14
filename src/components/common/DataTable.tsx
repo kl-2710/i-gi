@@ -1,6 +1,13 @@
 import type { ReactNode } from "react";
-import { Search } from "lucide-react";
+import { ArrowUpDown, Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
 export function TableCard({ children, className }: { children: ReactNode; className?: string }) {
@@ -58,5 +65,34 @@ export function FilterField({ label, children }: { label: string; children: Reac
       <span className="text-xs font-medium text-muted-foreground">{label}</span>
       {children}
     </div>
+  );
+}
+
+/** Nút chọn thứ tự sắp xếp danh sách (dùng chung cho các trang danh mục). */
+export function SapXep<T extends string>({
+  value,
+  onChange,
+  options,
+  className,
+}: {
+  value: T;
+  onChange: (v: T) => void;
+  options: { value: T; label: string }[];
+  className?: string;
+}) {
+  return (
+    <Select value={value} onValueChange={(v) => onChange(v as T)}>
+      <SelectTrigger className={cn("w-56", className)} aria-label="Sắp xếp danh sách">
+        <ArrowUpDown className="size-4 text-muted-foreground" />
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((o) => (
+          <SelectItem key={o.value} value={o.value}>
+            {o.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }

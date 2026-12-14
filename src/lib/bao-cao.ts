@@ -35,6 +35,47 @@ export function tietTheoKy(
   return db.tietDay.filter((t) => soTuanOk.has(t.maSoDauBaiTuan)).map(view);
 }
 
+/** Trung bình cộng làm tròn 2 chữ số; null khi chưa có giá trị nào. */
+export function tb2(ds: number[]): number | null {
+  if (ds.length === 0) return null;
+  return Math.round((ds.reduce((s, x) => s + x, 0) / ds.length) * 100) / 100;
+}
+
+export interface DiemTrungBinh {
+  /** Điểm TB từng tuần (theo mã tuần học): trung bình điểm các tiết đã chấm trong tuần. */
+  tuan: Map<string, number>;
+  /** Điểm TB học kỳ: trung bình các điểm TB tuần đã có của học kỳ (tính đến hiện tại). */
+  hocKy: Map<string, number>;
+  /** Điểm TB năm: trung bình các điểm TB học kỳ đã có. */
+  nam: number | null;
+}
+
+/**
+ * Điểm trung bình theo tuần → học kỳ → năm của một tập tiết (thường là một lớp, cả năm học).
+ * Mỗi mức được làm tròn 2 chữ số rồi mới dùng để tính mức kế tiếp, nên các con số trên
+ * báo cáo luôn khớp nhau: TB học kỳ = TB của các cột TB tuần, TB năm = TB của các cột TB học kỳ.
+ */
+export function diemTrungBinh(tiets: TietView[], hocKys: HocKy[]): DiemTrungBinh {
+  const theoTuan = new Map<string, { hk: string; diem: number[] }>();
+  for (const t of tiets) {
+    if (t.diemTietDay === null || t.diemTietDay === undefined) continue;
+    const k = t.tuan.maTuanHoc;
+    const x = theoTuan.get(k) ?? { hk: t.tuan.maHocKy, diem: [] };
+    x.diem.push(t.diemTietDay);
+    theoTuan.set(k, x);
+  }
+  const tuan = new Map<string, number>();
+  for (const [k, x] of theoTuan) tuan.set(k, tb2(x.diem)!);
+  const hocKy = new Map<string, number>();
+  for (const h of hocKys) {
+    const v = tb2(
+      [...theoTuan.entries()].filter(([, x]) => x.hk === h.maHocKy).map(([k]) => tuan.get(k)!),
+    );
+    if (v !== null) hocKy.set(h.maHocKy, v);
+  }
+  return { tuan, hocKy, nam: tb2([...hocKy.values()]) };
+}
+
 export interface ThamSoBang {
   /** Tiết của học kỳ / năm học (mọi lớp) – dùng cho báo cáo tổng hợp một lớp. */
   tietTrongKy: TietView[];
@@ -47,11 +88,30 @@ export interface ThamSoBang {
   tenKhoi: string;
   namHoc: NamHoc;
   today: string;
+  /** Báo cáo xếp loại: tiết cả năm học của các lớp đang lọc (để tính điểm TB tuần/kỳ/năm). */
+  tietCaNam?: TietView[];
+  /** Báo cáo xếp loại: các học kỳ của năm học, theo thứ tự thời gian. */
+  hocKys?: HocKy[];
+  /** Báo cáo xếp loại: tuần được chọn cho cột "Điểm TB tuần". */
+  tuanChon?: { maTuanHoc: string; soTuan: number } | undefined;
 }
 
 export function lapBang(
   loai: Loai,
-  { tietTrongKy, tiets, lops, maLop, ix, tenKy, tenKhoi, namHoc, today }: ThamSoBang,
+  {
+    tietTrongKy,
+    tiets,
+    lops,
+    maLop,
+    ix,
+    tenKy,
+    tenKhoi,
+    namHoc,
+    today,
+    tietCaNam = [],
+    hocKys = [],
+    tuanChon,
+  }: ThamSoBang,
 ): Bang {
   if (loai === "tonghop") {
     const ds = tietTrongKy
@@ -159,15 +219,31 @@ export function lapBang(
     return {
       tieuDe: "Kết quả xếp loại tiết học theo lớp",
       phamVi: `${tenKhoi} – ${tenKy}`,
-      head: ["Lớp", ...XEP_LOAI, "Tổng tiết đã xếp loại", "Điểm TB", "Tỉ lệ Tốt (%)"],
+      head: [
+        "Lớp",
+        ...XEP_LOAI,
+        "Tổng tiết đã xếp loại",
+        "Tỉ lệ Tốt (%)",
+        tuanChon ? `Điểm TB tuần ${tuanChon.soTuan}` : "Điểm TB tuần",
+        ...hocKys.map((h) => `Điểm TB ${h.tenHocKy}`),
+        "Điểm TB năm",
+      ],
       rows: lops.map((l) => {
         const ds = tiets.filter((t) => t.lop.maLop === l.maLop && t.xepLoai);
         const dem = XEP_LOAI.map((x) => ds.filter((t) => t.xepLoai === x).length);
-        const diem = ds.filter((t) => t.diemTietDay !== null);
-        const tb = diem.length
-          ? Math.round((diem.reduce((s, t) => s + (t.diemTietDay ?? 0), 0) / diem.length) * 10) / 10
-          : "";
-        return [l.tenLop, ...dem, ds.length, tb, pct(dem[0]!, ds.length)];
+        const d = diemTrungBinh(
+          tietCaNam.filter((t) => t.lop.maLop === l.maLop),
+          hocKys,
+        );
+        return [
+          l.tenLop,
+          ...dem,
+          ds.length,
+          pct(dem[0]!, ds.length),
+          (tuanChon && d.tuan.get(tuanChon.maTuanHoc)) ?? "",
+          ...hocKys.map((h) => d.hocKy.get(h.maHocKy) ?? ""),
+          d.nam ?? "",
+        ];
       }),
     };
   }
