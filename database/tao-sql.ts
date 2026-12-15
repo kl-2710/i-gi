@@ -64,6 +64,8 @@ ON CONFLICT DO NOTHING;
 -- tên lớp không trùng trong một năm học. Chạy lại nhiều lần không sao.
 ALTER TABLE lop ALTER COLUMN ma_giao_vien DROP NOT NULL;
 ALTER TABLE lop ADD COLUMN IF NOT EXISTS ma_lop_truoc VARCHAR(10) REFERENCES lop (ma_lop) ON DELETE SET NULL;
+-- Cập nhật 12/2026: thông báo lưu đường dẫn tới màn hình liên quan.
+ALTER TABLE thong_bao ADD COLUMN IF NOT EXISTS lien_ket VARCHAR(255);
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'lop_ten_trong_nam') THEN

@@ -947,7 +947,6 @@ function taoNhatKyVaThongBao(db: Database, today: string) {
     "Có đề nghị chỉnh sửa tiết dạy",
     "Lớp 7A1 có 2 tiết được giáo viên bộ môn đề nghị chỉnh sửa.",
     false,
-    "/so-dau-bai",
   );
   tb(
     "thu.le",
@@ -955,7 +954,6 @@ function taoNhatKyVaThongBao(db: Database, today: string) {
     "Tuần đủ điều kiện xác nhận",
     "Sổ tuần lớp 7A1 đã đủ điều kiện để giáo viên chủ nhiệm xác nhận.",
     false,
-    "/so-dau-bai",
   );
   tb(
     "ngoc.tran",
@@ -988,7 +986,7 @@ function taoNhatKyVaThongBao(db: Database, today: string) {
     "/day-hoc/tkb",
   );
   tb(
-    "admin",
+    "hieutruong",
     24 * 2,
     "Chưa thiết lập tuần học",
     "Học kỳ II năm học 2026-2027 chưa có danh sách tuần học.",

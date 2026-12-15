@@ -4,6 +4,7 @@ import {
   Bell,
   CheckCheck,
   ChevronDown,
+  ChevronRight,
   KeyRound,
   LogOut,
   Menu,
@@ -43,6 +44,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useApp } from "@/lib/app-state";
 import { fmtRelative } from "@/lib/date";
+import { duongDanThongBao } from "@/lib/thong-bao";
 import { ROLE_FULL } from "@/lib/types";
 import { cn } from "@/lib/utils";
 import { NAV_GROUPS } from "./nav-config";
@@ -119,7 +121,7 @@ function SidebarNav({ collapsed, onNavigate }: { collapsed: boolean; onNavigate?
 }
 
 function NotificationBell() {
-  const { db, me, danhDauDaDoc, docTatCa } = useApp();
+  const { db, me, can, danhDauDaDoc, docTatCa } = useApp();
   const navigate = useNavigate();
   const list = useMemo(
     () =>
@@ -164,41 +166,49 @@ function NotificationBell() {
         </div>
         <ScrollArea className="max-h-96">
           <ul className="divide-y divide-border">
-            {list.map((n) => (
-              <li key={n.maThongBao}>
-                <button
-                  className={cn(
-                    "flex w-full gap-2.5 px-4 py-3 text-left hover:bg-muted/60",
-                    !n.daDoc && "bg-primary/[0.04]",
-                  )}
-                  onClick={() => {
-                    danhDauDaDoc(n.maThongBao);
-                    if (n.lienKet) {
-                      setOpen(false);
-                      navigate({ to: n.lienKet });
-                    }
-                  }}
-                >
-                  <span
+            {list.map((n) => {
+              const link = duongDanThongBao(n, db, can);
+              return (
+                <li key={n.maThongBao}>
+                  <button
                     className={cn(
-                      "mt-1.5 size-2 shrink-0 rounded-full",
-                      n.daDoc ? "bg-transparent" : "bg-primary",
+                      "group flex w-full gap-2.5 px-4 py-3 text-left hover:bg-muted/60",
+                      !n.daDoc && "bg-primary/[0.04]",
                     )}
-                  />
-                  <span className="min-w-0">
-                    <span className={cn("block text-sm", !n.daDoc && "font-medium")}>
-                      {n.tieuDe}
+                    title={link ? "Mở màn hình liên quan" : undefined}
+                    onClick={() => {
+                      if (!n.daDoc) danhDauDaDoc(n.maThongBao);
+                      if (link) {
+                        setOpen(false);
+                        // Đường dẫn có thể kèm tham số (?tuan=...), nên điều hướng bằng href.
+                        void navigate({ href: link });
+                      }
+                    }}
+                  >
+                    <span
+                      className={cn(
+                        "mt-1.5 size-2 shrink-0 rounded-full",
+                        n.daDoc ? "bg-transparent" : "bg-primary",
+                      )}
+                    />
+                    <span className="min-w-0">
+                      <span className={cn("block text-sm", !n.daDoc && "font-medium")}>
+                        {n.tieuDe}
+                      </span>
+                      <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">
+                        {n.noiDung}
+                      </span>
+                      <span className="mt-1 block text-[11px] text-muted-foreground/80">
+                        {fmtRelative(n.thoiDiemGui)}
+                      </span>
                     </span>
-                    <span className="mt-0.5 line-clamp-2 block text-xs text-muted-foreground">
-                      {n.noiDung}
-                    </span>
-                    <span className="mt-1 block text-[11px] text-muted-foreground/80">
-                      {fmtRelative(n.thoiDiemGui)}
-                    </span>
-                  </span>
-                </button>
-              </li>
-            ))}
+                    {link && (
+                      <ChevronRight className="ml-auto mt-1 size-4 shrink-0 self-start text-muted-foreground/60 group-hover:text-foreground" />
+                    )}
+                  </button>
+                </li>
+              );
+            })}
             {list.length === 0 && (
               <li className="px-4 py-10 text-center text-sm text-muted-foreground">
                 Chưa có thông báo

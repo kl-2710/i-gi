@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -66,11 +66,21 @@ import { cn } from "@/lib/utils";
 
 /** Các ô số liệu có thể bấm để lọc; chọn nhiều ô thì kết hợp theo điều kiện VÀ. */
 type LocThe = "chuaXN" | "tuanChuaXN" | "choSua" | "deNghi";
+const LOC_THE: LocThe[] = ["chuaXN", "tuanChuaXN", "choSua", "deNghi"];
 const TAT_CA = "__all";
 
 export const Route = createFileRoute("/_app/so-dau-bai/$id")({
-  validateSearch: (s: Record<string, unknown>) => ({
+  // tuan: tuần mở sẵn; tiet: tiết cần làm nổi bật; loc: ô số liệu bật sẵn (mở từ thông báo).
+  validateSearch: (
+    s: Record<string, unknown>,
+  ): {
+    tuan?: string | undefined;
+    tiet?: string | undefined;
+    loc?: LocThe | undefined;
+  } => ({
     tuan: typeof s["tuan"] === "string" ? (s["tuan"] as string) : undefined,
+    tiet: typeof s["tiet"] === "string" ? (s["tiet"] as string) : undefined,
+    loc: LOC_THE.includes(s["loc"] as LocThe) ? (s["loc"] as LocThe) : undefined,
   }),
   head: () => ({ meta: [{ title: "Sổ đầu bài — THCS Khương Mai" }] }),
   component: SoDauBaiPage,
@@ -80,7 +90,7 @@ type HanhDong = { kieu: "denghi" | "chophep" | "khongchapnhan"; tiet: TietView }
 
 function SoDauBaiPage() {
   const { id } = Route.useParams();
-  const { tuan: tuanParam } = Route.useSearch();
+  const { tuan: tuanParam, tiet: tietParam, loc: locParam } = Route.useSearch();
   const navigate = useNavigate();
   const app = useApp();
   const { ix, db, view, me, can, role, phamVi } = app;
@@ -114,6 +124,35 @@ function SoDauBaiPage() {
     return m;
   }, [dsTuan, ix, view]);
 
+  // Mở từ thông báo có "loc": bật sẵn ô số liệu tương ứng (chỉ BGH và GVCN của lớp có các ô này).
+  useEffect(() => {
+    if (!locParam || !lop || !me) return;
+    const coO =
+      can("sodaubai.xem.toantruong") ||
+      (lop.maGiaoVien === me.gv.maGiaoVien && can("sotuan.xacnhan"));
+    if (coO) setLocThe(new Set([locParam]));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [locParam, id]);
+
+  // Mở từ thông báo có "tiet": cuộn tới tiết đó và làm nổi bật vài giây.
+  const [nhanManh, setNhanManh] = useState<string | undefined>(undefined);
+  useEffect(() => {
+    if (!tietParam) return;
+    setNhanManh(tietParam);
+    const cuon = setTimeout(
+      () =>
+        document
+          .getElementById(`tiet-${tietParam}`)
+          ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+      300,
+    );
+    const tat = setTimeout(() => setNhanManh(undefined), 5000);
+    return () => {
+      clearTimeout(cuon);
+      clearTimeout(tat);
+    };
+  }, [tietParam]);
+
   if (!so || !lop || !me) {
     return (
       <EmptyState
@@ -146,8 +185,17 @@ function SoDauBaiPage() {
   const gvcn = lop.maGiaoVien ? ix.gv.get(lop.maGiaoVien) : undefined;
   const nam = ix.nam.get(lop.maNamHoc)!;
 
+  const tuanCo = (dk: (t: TietView) => boolean) =>
+    dsTuan.find((x) => (tietTheoTuan.get(x.st.maSoDauBaiTuan) ?? []).some(dk));
   const macDinh =
     dsTuan.find((x) => x.tuan.maTuanHoc === tuanParam) ??
+    (tietParam ? tuanCo((t) => t.maTietDay === tietParam) : undefined) ??
+    // GVBM mở thông báo sổ bị trả lại: mở tuần đầu tiên có tiết của mình đang chờ chỉnh sửa
+    (locParam === "choSua"
+      ? tuanCo(
+          (t) => t.trangThai === "Chờ chỉnh sửa" && (!laGV || t.maGiaoVien === me.gv.maGiaoVien),
+        )
+      : undefined) ??
     dsTuan.find((x) => x.tuan.ngayBatDau <= today && today <= addDays(x.tuan.ngayBatDau, 6)) ??
     [...dsTuan].reverse().find((x) => x.tuan.ngayBatDau <= today) ??
     dsTuan[0];
@@ -650,6 +698,7 @@ function SoDauBaiPage() {
                         key={t.maTietDay}
                         t={t}
                         laCuaToi={t.maGiaoVien === me.gv.maGiaoVien}
+                        nhanManh={t.maTietDay === nhanManh}
                         laGVCN={laGVCN}
                         onMo={() => setMoTiet(t.maTietDay)}
                         onHanhDong={(kieu) => setHanhDong({ kieu, tiet: t })}
@@ -956,6 +1005,7 @@ function FragmentDay({
 function TietRow({
   t,
   laCuaToi,
+  nhanManh,
   laGVCN,
   coTheSua,
   soChoPhep,
@@ -965,6 +1015,7 @@ function TietRow({
 }: {
   t: TietView;
   laCuaToi: boolean;
+  nhanManh?: boolean;
   laGVCN: boolean;
   coTheSua: boolean;
   soChoPhep: boolean;
@@ -996,9 +1047,11 @@ function TietRow({
 
   return (
     <tr
+      id={`tiet-${t.maTietDay}`}
       className={cn(
-        "border-t border-border/70 align-top transition-colors hover:bg-muted/30",
+        "border-t border-border/70 align-top transition-colors duration-700 hover:bg-muted/30",
         laCuaToi && "bg-primary/[0.03]",
+        nhanManh && "bg-amber-100 outline outline-2 -outline-offset-2 outline-amber-400",
       )}
     >
       <td className="px-3 py-2.5 font-semibold tabular-nums text-muted-foreground">{t.tiet}</td>

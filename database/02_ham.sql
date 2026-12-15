@@ -26,6 +26,8 @@ ON CONFLICT DO NOTHING;
 -- tên lớp không trùng trong một năm học. Chạy lại nhiều lần không sao.
 ALTER TABLE lop ALTER COLUMN ma_giao_vien DROP NOT NULL;
 ALTER TABLE lop ADD COLUMN IF NOT EXISTS ma_lop_truoc VARCHAR(10) REFERENCES lop (ma_lop) ON DELETE SET NULL;
+-- Cập nhật 12/2026: thông báo lưu đường dẫn tới màn hình liên quan.
+ALTER TABLE thong_bao ADD COLUMN IF NOT EXISTS lien_ket VARCHAR(255);
 DO $$
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'lop_ten_trong_nam') THEN
@@ -59,7 +61,7 @@ SELECT jsonb_build_object(
   'taiKhoan', (SELECT coalesce(jsonb_agg(jsonb_build_object('maTaiKhoan', ma_tai_khoan, 'tenDangNhap', ten_dang_nhap, 'matKhau', '', 'soDienThoai', so_dien_thoai, 'trangThai', trang_thai, 'yeuCauDoiMatKhau', yeu_cau_doi_mat_khau, 'maPhanQuyen', ma_phan_quyen) ORDER BY ma_tai_khoan), '[]'::jsonb) FROM tai_khoan),
   'giaoVien', (SELECT coalesce(jsonb_agg(jsonb_build_object('maGiaoVien', ma_giao_vien, 'tenGiaoVien', ten_giao_vien, 'maTaiKhoan', ma_tai_khoan) ORDER BY ma_giao_vien), '[]'::jsonb) FROM giao_vien),
   'nhatKy', (SELECT coalesce(jsonb_agg(jsonb_build_object('maNhatKy', ma_nhat_ky, 'thoiDiem', thoi_diem, 'hanhDong', hanh_dong, 'doiTuong', doi_tuong, 'maDoiTuong', ma_doi_tuong, 'noiDung', noi_dung, 'maTaiKhoan', ma_tai_khoan) ORDER BY ma_nhat_ky), '[]'::jsonb) FROM nhat_ky_thao_tac),
-  'thongBao', (SELECT coalesce(jsonb_agg(jsonb_build_object('maThongBao', ma_thong_bao, 'tieuDe', tieu_de, 'noiDung', noi_dung, 'thoiDiemGui', thoi_diem_gui, 'daDoc', da_doc, 'maTaiKhoan', ma_tai_khoan) ORDER BY ma_thong_bao), '[]'::jsonb) FROM thong_bao),
+  'thongBao', (SELECT coalesce(jsonb_agg(jsonb_build_object('maThongBao', ma_thong_bao, 'tieuDe', tieu_de, 'noiDung', noi_dung, 'thoiDiemGui', thoi_diem_gui, 'daDoc', da_doc, 'lienKet', lien_ket, 'maTaiKhoan', ma_tai_khoan) ORDER BY ma_thong_bao), '[]'::jsonb) FROM thong_bao),
   'lichSuXuat', (SELECT coalesce(jsonb_agg(jsonb_build_object('maLichSu', ma_lich_su, 'loaiBaoCao', loai_bao_cao, 'phamViDuLieu', pham_vi_du_lieu, 'dinhDangTep', dinh_dang_tep, 'tenTep', ten_tep, 'thoiDiemXuat', thoi_diem_xuat, 'maTaiKhoan', ma_tai_khoan) ORDER BY ma_lich_su), '[]'::jsonb) FROM lich_su_xuat_bao_cao),
   'namHoc', (SELECT coalesce(jsonb_agg(jsonb_build_object('maNamHoc', ma_nam_hoc, 'tenNamHoc', ten_nam_hoc, 'ngayBatDau', ngay_bat_dau, 'ngayKetThuc', ngay_ket_thuc, 'trangThai', trang_thai) ORDER BY ma_nam_hoc), '[]'::jsonb) FROM nam_hoc),
   'hocKy', (SELECT coalesce(jsonb_agg(jsonb_build_object('maHocKy', ma_hoc_ky, 'tenHocKy', ten_hoc_ky, 'ngayBatDau', ngay_bat_dau, 'ngayKetThuc', ngay_ket_thuc, 'trangThai', trang_thai, 'maNamHoc', ma_nam_hoc) ORDER BY ma_hoc_ky), '[]'::jsonb) FROM hoc_ky),
@@ -130,9 +132,9 @@ BEGIN
     ON CONFLICT (ma_nhat_ky) DO UPDATE SET thoi_diem = EXCLUDED.thoi_diem, hanh_dong = EXCLUDED.hanh_dong, doi_tuong = EXCLUDED.doi_tuong, ma_doi_tuong = EXCLUDED.ma_doi_tuong, noi_dung = EXCLUDED.noi_dung, ma_tai_khoan = EXCLUDED.ma_tai_khoan;
   END IF;
   IF p ? 'thongBao' THEN
-    INSERT INTO thong_bao (ma_thong_bao, tieu_de, noi_dung, thoi_diem_gui, da_doc, ma_tai_khoan)
-    SELECT ma_thong_bao, tieu_de, noi_dung, thoi_diem_gui, da_doc, ma_tai_khoan FROM jsonb_to_recordset(p->'thongBao'->'ghi') AS r(ma_thong_bao text, tieu_de text, noi_dung text, thoi_diem_gui timestamptz, da_doc boolean, ma_tai_khoan text)
-    ON CONFLICT (ma_thong_bao) DO UPDATE SET tieu_de = EXCLUDED.tieu_de, noi_dung = EXCLUDED.noi_dung, thoi_diem_gui = EXCLUDED.thoi_diem_gui, da_doc = EXCLUDED.da_doc, ma_tai_khoan = EXCLUDED.ma_tai_khoan;
+    INSERT INTO thong_bao (ma_thong_bao, tieu_de, noi_dung, thoi_diem_gui, da_doc, lien_ket, ma_tai_khoan)
+    SELECT ma_thong_bao, tieu_de, noi_dung, thoi_diem_gui, da_doc, lien_ket, ma_tai_khoan FROM jsonb_to_recordset(p->'thongBao'->'ghi') AS r(ma_thong_bao text, tieu_de text, noi_dung text, thoi_diem_gui timestamptz, da_doc boolean, lien_ket text, ma_tai_khoan text)
+    ON CONFLICT (ma_thong_bao) DO UPDATE SET tieu_de = EXCLUDED.tieu_de, noi_dung = EXCLUDED.noi_dung, thoi_diem_gui = EXCLUDED.thoi_diem_gui, da_doc = EXCLUDED.da_doc, lien_ket = EXCLUDED.lien_ket, ma_tai_khoan = EXCLUDED.ma_tai_khoan;
   END IF;
   IF p ? 'lichSuXuat' THEN
     INSERT INTO lich_su_xuat_bao_cao (ma_lich_su, loai_bao_cao, pham_vi_du_lieu, dinh_dang_tep, ten_tep, thoi_diem_xuat, ma_tai_khoan)

@@ -15,7 +15,8 @@ Chạy lần lượt trong SQL editor:
 
 1. `04_cap_nhat_phan_quyen_12_2026.sql` – phân quyền mới (QTV, BGH, quyền Q24 Quản lý môn học).
 2. `02_ham.sql` (chạy lại) – cho phép lớp chưa có GVCN, thêm cột `lop.ma_lop_truoc` (lớp năm trước được
-   kết chuyển lên), ràng buộc tên lớp không trùng trong một năm học, và cập nhật hàm đọc/ghi.
+   kết chuyển lên), ràng buộc tên lớp không trùng trong một năm học, thêm cột `thong_bao.lien_ket`
+  (đường dẫn mở khi bấm thông báo) và cập nhật hàm đọc/ghi. Chạy lại nhiều lần không sao.
 
 `02_ham.sql` và `03_du_lieu_khoi_tao.sql` được sinh tự động từ mã nguồn:
 
