@@ -988,7 +988,7 @@ function taoNhatKyVaThongBao(db: Database, today: string) {
     "/day-hoc/tkb",
   );
   tb(
-    "admin",
+    "hieutruong",
     24 * 2,
     "Chưa thiết lập tuần học",
     "Học kỳ II năm học 2026-2027 chưa có danh sách tuần học.",

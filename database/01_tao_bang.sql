@@ -57,6 +57,7 @@ CREATE TABLE thong_bao (
   noi_dung      VARCHAR(500) NOT NULL,
   thoi_diem_gui TIMESTAMPTZ  NOT NULL DEFAULT now(),
   da_doc        BOOLEAN      NOT NULL DEFAULT FALSE,
+  lien_ket      VARCHAR(255),
   ma_tai_khoan  VARCHAR(10)  NOT NULL REFERENCES tai_khoan (ma_tai_khoan)
 );
 

@@ -98,7 +98,7 @@ export const COT: Record<TenBang, string[]> = {
   ],
   giaoVien: ["maGiaoVien", "tenGiaoVien", "maTaiKhoan"],
   nhatKy: ["maNhatKy", "thoiDiem", "hanhDong", "doiTuong", "maDoiTuong", "noiDung", "maTaiKhoan"],
-  thongBao: ["maThongBao", "tieuDe", "noiDung", "thoiDiemGui", "daDoc", "maTaiKhoan"],
+  thongBao: ["maThongBao", "tieuDe", "noiDung", "thoiDiemGui", "daDoc", "lienKet", "maTaiKhoan"],
   lichSuXuat: [
     "maLichSu",
     "loaiBaoCao",

@@ -100,8 +100,8 @@ export interface ThongBao {
   thoiDiemGui: string; // ISO
   daDoc: boolean;
   maTaiKhoan: string;
-  /** Đường dẫn mở nhanh (chỉ dùng ở giao diện). */
-  lienKet?: string | undefined;
+  /** Đường dẫn tới màn hình liên quan (cột lien_ket), có thể trống. */
+  lienKet?: string | null | undefined;
 }
 
 export interface LichSuXuatBaoCao {

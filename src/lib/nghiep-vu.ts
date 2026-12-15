@@ -267,7 +267,7 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
   const commit = (
     next: Database,
     log?: { hanhDong: string; doiTuong: string; maDoiTuong: string; noiDung: string },
-    tb?: { maTaiKhoan: string; tieuDe: string; noiDung: string; lienKet?: string }[],
+    tb?: { maTaiKhoan: string; tieuDe: string; noiDung: string; lienKet?: string | null }[],
   ) => {
     const actor = meId ?? "TK001";
     const t = new Date(now()).toISOString();
@@ -1054,7 +1054,7 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
                 maTaiKhoan: tk,
                 tieuDe: `Phân công chủ nhiệm lớp ${l.tenLop}`,
                 noiDung: `Bạn được phân công chủ nhiệm lớp ${l.tenLop} năm học ${nam.tenNamHoc}.`,
-                lienKet: "/day-hoc/lop",
+                lienKet: "/so-dau-bai",
               },
             ]
           : [];
