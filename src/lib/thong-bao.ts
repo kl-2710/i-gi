@@ -21,7 +21,16 @@ function doanDuongDan(n: ThongBao, db: Database): string | undefined {
       (l) => namCuaNgay.has(l.maNamHoc) && l.tenLop.toUpperCase() === m[1]!.toUpperCase(),
     );
     const so = lop && db.soDauBai.find((s) => s.maLop === lop.maLop);
-    return so ? `/so-dau-bai/${so.maSoDauBai}` : "/so-dau-bai";
+    if (!so) return "/so-dau-bai";
+    // Bật sẵn ô số liệu đúng với nội dung thông báo.
+    const loc = /đề nghị/.test(thuong)
+      ? "deNghi"
+      : /trả lại|yêu cầu chỉnh sửa|mở khóa|mở lại|chỉnh sửa/.test(thuong)
+        ? "choSua"
+        : /tuần/.test(thuong) && /xác nhận/.test(thuong)
+          ? "tuanChuaXN"
+          : undefined;
+    return `/so-dau-bai/${so.maSoDauBai}${loc ? `?loc=${loc}` : ""}`;
   }
   if (/\btkb\b|thời khóa biểu/.test(thuong)) return "/day-hoc/tkb";
   if (/\bppct\b|phân phối chương trình/.test(thuong)) return "/day-hoc/ppct";

@@ -1393,7 +1393,7 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
               maTaiKhoan: gvcn,
               tieuDe: "Có đề nghị chỉnh sửa tiết dạy",
               noiDung: `${me.hoTen} đề nghị sửa tiết ${v.mon.tenMonHoc} lớp ${v.lop.tenLop} ngày ${fmtDate(v.ngayDay)}: ${lyDo.trim()}`,
-              lienKet: `/so-dau-bai/${v.so.maSoDauBai}?tuan=${v.tuan.maTuanHoc}`,
+              lienKet: `/so-dau-bai/${v.so.maSoDauBai}?tuan=${v.tuan.maTuanHoc}&tiet=${v.maTietDay}`,
             },
           ]
         : [],
@@ -1447,7 +1447,7 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
               maTaiKhoan: gvbm,
               tieuDe: "Tiết dạy được mở để chỉnh sửa",
               noiDung: `GVCN lớp ${v.lop.tenLop} cho phép sửa tiết ${v.mon.tenMonHoc} ngày ${fmtDate(v.ngayDay)}. Lý do: ${lyDo.trim()}`,
-              lienKet: `/so-dau-bai/${v.so.maSoDauBai}?tuan=${v.tuan.maTuanHoc}`,
+              lienKet: `/so-dau-bai/${v.so.maSoDauBai}?tuan=${v.tuan.maTuanHoc}&tiet=${v.maTietDay}`,
             },
           ]
         : [],
@@ -1478,7 +1478,7 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
               maTaiKhoan: gvbm,
               tieuDe: "Đề nghị chỉnh sửa không được chấp nhận",
               noiDung: `Tiết ${v.mon.tenMonHoc} lớp ${v.lop.tenLop} ngày ${fmtDate(v.ngayDay)}. Lý do: ${lyDo.trim()}`,
-              lienKet: `/so-dau-bai/${v.so.maSoDauBai}?tuan=${v.tuan.maTuanHoc}`,
+              lienKet: `/so-dau-bai/${v.so.maSoDauBai}?tuan=${v.tuan.maTuanHoc}&tiet=${v.maTietDay}`,
             },
           ]
         : [],
@@ -1613,7 +1613,8 @@ export function taoNghiepVu(env: MoiTruong): HanhDong {
       d.tietDay.filter((t) => tietSet.has(t.maTietDay)).map((t) => t.maGiaoVien),
     );
     const nhan = [lop.maGiaoVien, ...gvbm].map(tkCuaGV).filter(Boolean) as string[];
-    const lienKet = `/so-dau-bai/${maSo}`;
+    // Mở sổ và lọc sẵn các tiết chờ chỉnh sửa.
+    const lienKet = `/so-dau-bai/${maSo}?loc=choSua`;
     const tieuDe =
       kieu === "tuchoi"
         ? `Sổ đầu bài lớp ${lop.tenLop} bị trả lại`
