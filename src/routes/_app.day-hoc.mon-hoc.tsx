@@ -26,13 +26,12 @@ export const Route = createFileRoute("/_app/day-hoc/mon-hoc")({
   component: MonHocPage,
 });
 
-type ThuTu = "ma-tang" | "ma-giam" | "ten-tang" | "ten-giam" | "gv-giam";
+type ThuTu = "ma-tang" | "ma-giam" | "ten-tang" | "ten-giam";
 const THU_TU: { value: ThuTu; label: string }[] = [
   { value: "ma-tang", label: "Mã môn A → Z" },
   { value: "ma-giam", label: "Mã môn Z → A" },
   { value: "ten-tang", label: "Tên môn A → Z" },
   { value: "ten-giam", label: "Tên môn Z → A" },
-  { value: "gv-giam", label: "Nhiều giáo viên dạy nhất" },
 ];
 
 type Form = { moi: boolean; maMonHoc: string; tenMonHoc: string };
@@ -69,16 +68,14 @@ function MonHocPage() {
     const loc = db.monHoc.filter(
       (m) => !q || norm(m.tenMonHoc).includes(norm(q)) || norm(m.maMonHoc).includes(norm(q)),
     );
-    const soGV = (m: MonHoc) => thongKe.gv.get(m.maMonHoc)?.size ?? 0;
     const cmp: Record<ThuTu, (a: MonHoc, b: MonHoc) => number> = {
       "ma-tang": (a, b) => a.maMonHoc.localeCompare(b.maMonHoc),
       "ma-giam": (a, b) => b.maMonHoc.localeCompare(a.maMonHoc),
       "ten-tang": (a, b) => a.tenMonHoc.localeCompare(b.tenMonHoc, "vi"),
       "ten-giam": (a, b) => b.tenMonHoc.localeCompare(a.tenMonHoc, "vi"),
-      "gv-giam": (a, b) => soGV(b) - soGV(a) || a.maMonHoc.localeCompare(b.maMonHoc),
     };
     return [...loc].sort(cmp[thuTu]);
-  }, [db.monHoc, q, thuTu, thongKe]);
+  }, [db.monHoc, q, thuTu]);
 
   const luu = () => {
     if (!form) return;
@@ -104,7 +101,6 @@ function MonHocPage() {
       {!quanLy && <ChiXem>Bạn chỉ được xem. Ban Giám hiệu thêm, sửa, xóa môn học.</ChiXem>}
       <Section
         title={`${ds.length} môn học`}
-        description={`Số giáo viên dạy theo thời khóa biểu ${hocKy?.tenHocKy ?? ""} năm học ${namHoc.tenNamHoc}`}
         actions={
           <>
             <SearchBar
@@ -117,12 +113,11 @@ function MonHocPage() {
           </>
         }
       >
-        <SimpleTable head={["Mã", "Tên môn học", "Số giáo viên dạy", "Thao tác"]} minWidth={560}>
+        <SimpleTable head={["Mã", "Tên môn học", "Thao tác"]} minWidth={480}>
           {ds.map((m) => (
             <tr key={m.maMonHoc} className="hover:bg-muted/30">
               <Td className="tabular-nums text-xs text-muted-foreground">{m.maMonHoc}</Td>
               <Td className="font-medium">{m.tenMonHoc}</Td>
-              <Td className="tabular-nums">{thongKe.gv.get(m.maMonHoc)?.size ?? "—"}</Td>
               <Td>
                 <div className="flex items-center gap-1">
                   <Button
@@ -163,7 +158,7 @@ function MonHocPage() {
           ))}
           {ds.length === 0 && (
             <tr>
-              <td colSpan={4} className="px-4 py-8 text-center text-muted-foreground">
+              <td colSpan={3} className="px-4 py-8 text-center text-muted-foreground">
                 Không có môn học phù hợp
               </td>
             </tr>

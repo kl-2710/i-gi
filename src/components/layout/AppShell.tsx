@@ -2,7 +2,6 @@ import { useMemo, useState, type ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import {
   Bell,
-  BookMarked,
   CheckCheck,
   ChevronDown,
   KeyRound,
@@ -52,9 +51,13 @@ import { PasswordFields } from "@/components/common/PasswordFields";
 function Brand({ compact }: { compact?: boolean }) {
   return (
     <div className="flex items-center gap-2.5">
-      <div className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white/12 ring-1 ring-white/15">
-        <BookMarked className="size-5 text-brand-foreground" />
-      </div>
+      <img
+        src="/logo-khuong-mai.png"
+        alt="Logo Trường THCS Khương Mai"
+        width={40}
+        height={40}
+        className="size-10 shrink-0 rounded-lg bg-white object-contain ring-1 ring-white/15"
+      />
       {!compact && (
         <div className="leading-tight">
           <p className="text-[13px] font-semibold tracking-tight text-brand-foreground sm:text-sm">

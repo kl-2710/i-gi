@@ -142,7 +142,8 @@ function HinhThanhPageInner({ hocKy }: { hocKy: HocKy }) {
         <ThoiGianBadge status={hocKy.trangThai} />
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1fr_1.2fr]">
+      {/* Trái: kiểm tra dữ liệu. Phải: đối soát (gọn) và hình thành. */}
+      <div className="grid items-start gap-4 lg:grid-cols-2">
         <Section title="1. Kiểm tra dữ liệu đầu vào">
           <ol className="divide-y divide-border">
             {buoc.map((b, i) => (
@@ -188,79 +189,87 @@ function HinhThanhPageInner({ hocKy }: { hocKy: HocKy }) {
           </ol>
         </Section>
 
-        <Section title="2. Đối soát PPCT với TKB">
-          {kt.thieu.length > 0 ? (
-            <p className="px-4 py-8 text-center text-sm text-muted-foreground">
-              Bổ sung đủ dữ liệu đầu vào để đối soát.
-            </p>
-          ) : kt.khongKhop.length === 0 ? (
-            <div className="flex flex-col items-center gap-2 px-4 py-8 text-center">
-              <CheckCircle2 className="size-10 text-success" />
-              <p className="text-sm font-medium">Mọi môn trong TKB đều có PPCT của khối</p>
-              <p className="text-xs text-muted-foreground">
-                Dữ liệu sẵn sàng để hình thành tiết dạy.
+        <div className="space-y-4">
+          <Section title="2. Đối soát PPCT với TKB">
+            {kt.thieu.length > 0 ? (
+              <p className="px-4 py-3 text-sm text-muted-foreground">
+                Bổ sung đủ dữ liệu đầu vào để đối soát.
               </p>
-            </div>
-          ) : (
-            <SimpleTable head={["Lớp", "Môn", "Vấn đề"]} minWidth={420}>
-              {kt.khongKhop.map((k, i) => (
-                <tr key={i}>
-                  <Td className="font-medium">{k.lop}</Td>
-                  <Td>{k.mon}</Td>
-                  <Td className="text-xs text-destructive">{k.lyDo}</Td>
-                </tr>
-              ))}
-            </SimpleTable>
-          )}
-        </Section>
-      </div>
+            ) : kt.khongKhop.length === 0 ? (
+              <p className="flex items-center gap-2 px-4 py-3 text-sm">
+                <CheckCircle2 className="size-5 shrink-0 text-success" />
+                Mọi môn trong TKB đều có PPCT của khối.
+              </p>
+            ) : (
+              <SimpleTable head={["Lớp", "Môn", "Vấn đề"]} minWidth={420}>
+                {kt.khongKhop.map((k, i) => (
+                  <tr key={i}>
+                    <Td className="font-medium">{k.lop}</Td>
+                    <Td>{k.mon}</Td>
+                    <Td className="text-xs text-destructive">{k.lyDo}</Td>
+                  </tr>
+                ))}
+              </SimpleTable>
+            )}
+          </Section>
 
-      <Section className="mt-4" title="3. Hình thành">
-        <div className="flex flex-col gap-4 p-4 md:flex-row md:items-center">
-          <div className="grid flex-1 grid-cols-3 gap-3">
-            {[
-              { l: "Tiết dạy", v: tiets.length, i: Layers },
-              {
-                l: "Sổ đầu bài",
-                v: lops.filter((l) => db.soDauBai.some((s) => s.maLop === l.maLop)).length,
-                i: BookMarked,
-              },
-              { l: "Sổ tuần", v: soTuan.length, i: CheckCircle2 },
-            ].map((x) => (
-              <div key={x.l} className="rounded-lg border border-border px-3 py-2.5">
-                <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                  <x.i className="size-3.5" />
-                  {x.l}
-                </p>
-                <p className="text-xl font-semibold tabular-nums">{x.v.toLocaleString("vi-VN")}</p>
+          <Section title="3. Hình thành">
+            <div className="flex flex-col gap-4 p-4">
+              <div className="grid grid-cols-3 gap-3">
+                {[
+                  { l: "Tiết dạy", v: tiets.length, i: Layers },
+                  {
+                    l: "Sổ đầu bài",
+                    v: lops.filter((l) => db.soDauBai.some((s) => s.maLop === l.maLop)).length,
+                    i: BookMarked,
+                  },
+                  { l: "Sổ tuần", v: soTuan.length, i: CheckCircle2 },
+                ].map((x) => (
+                  <div key={x.l} className="rounded-lg border border-border px-3 py-2.5">
+                    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+                      <x.i className="size-3.5" />
+                      {x.l}
+                    </p>
+                    <p className="text-xl font-semibold tabular-nums">
+                      {x.v.toLocaleString("vi-VN")}
+                    </p>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          {quanLy && (
-            <Button size="lg" disabled={!san} onClick={() => setXacNhan(true)}>
-              <Sparkles className="size-4" />
-              {daHinhThanh ? "Cập nhật tiết chưa ghi" : "Hình thành tiết dạy"}
-            </Button>
-          )}
+              {quanLy && (
+                <Button
+                  size="lg"
+                  className="w-full"
+                  disabled={!san}
+                  onClick={() => setXacNhan(true)}
+                >
+                  <Sparkles className="size-4" />
+                  {daHinhThanh ? "Cập nhật tiết chưa ghi" : "Hình thành tiết dạy"}
+                </Button>
+              )}
+            </div>
+            {!san && quanLy && (
+              <p className="flex items-center gap-2 border-t border-border px-4 py-2.5 text-xs text-destructive">
+                <CircleAlert className="size-3.5" />
+                Chưa thể hình thành:{" "}
+                {[
+                  ...kt.thieu.map((t) => t.noiDung),
+                  ...(kt.khongKhop.length
+                    ? [`${kt.khongKhop.length} lớp – môn chưa khớp PPCT`]
+                    : []),
+                ].join("; ")}
+                .
+              </p>
+            )}
+            {kq && (
+              <p className="flex items-center gap-2 border-t border-border bg-success/5 px-4 py-2.5 text-sm text-success">
+                <CheckCircle2 className="size-4" />
+                {kq.message}
+              </p>
+            )}
+          </Section>
         </div>
-        {!san && quanLy && (
-          <p className="flex items-center gap-2 border-t border-border px-4 py-2.5 text-xs text-destructive">
-            <CircleAlert className="size-3.5" />
-            Chưa thể hình thành:{" "}
-            {[
-              ...kt.thieu.map((t) => t.noiDung),
-              ...(kt.khongKhop.length ? [`${kt.khongKhop.length} lớp – môn chưa khớp PPCT`] : []),
-            ].join("; ")}
-            .
-          </p>
-        )}
-        {kq && (
-          <p className="flex items-center gap-2 border-t border-border bg-success/5 px-4 py-2.5 text-sm text-success">
-            <CheckCircle2 className="size-4" />
-            {kq.message}
-          </p>
-        )}
-      </Section>
+      </div>
 
       <AlertDialog open={xacNhan} onOpenChange={setXacNhan}>
         <AlertDialogContent>
