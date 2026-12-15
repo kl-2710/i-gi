@@ -11,20 +11,23 @@ import { Button } from "@/components/ui/button";
 import { parseCSV } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 
-/** Khối chọn tệp CSV (Excel lưu dạng CSV UTF-8) + nút tải tệp mẫu + nút dùng dữ liệu mẫu. */
+/** Khối chọn tệp CSV + (tùy chọn) nút tải tệp mẫu, nút dùng dữ liệu mẫu. */
 export function ChonTep({
   tenTep,
   onDoc,
   onTaiMau,
   onDungMau,
   moTaCot,
+  goiY = "Tệp .csv (Excel → Lưu thành → CSV UTF-8)",
   khoa = false,
 }: {
   /** Khóa vùng tải tệp (vd. năm học chưa có lớp). */
   khoa?: boolean;
   tenTep: string | null;
   onDoc: (ten: string, rows: string[][]) => void;
-  onTaiMau: () => void;
+  onTaiMau?: (() => void) | undefined;
+  /** Dòng gợi ý dưới vùng chọn tệp. */
+  goiY?: string;
   onDungMau?: (() => void) | undefined;
   moTaCot: ReactNode;
 }) {
@@ -64,7 +67,7 @@ export function ChonTep({
           <Upload className="size-8 text-muted-foreground" />
         )}
         <p className="text-sm font-medium">{tenTep ?? "Kéo thả hoặc bấm để chọn tệp"}</p>
-        <p className="text-xs text-muted-foreground">Tệp .csv (Excel → Lưu thành → CSV UTF-8)</p>
+        <p className="text-xs text-muted-foreground">{goiY}</p>
         <input
           ref={ref}
           type="file"
@@ -76,10 +79,18 @@ export function ChonTep({
       </div>
       <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
         <span className="flex-1">{moTaCot}</span>
-        <Button type="button" size="sm" variant="ghost" className="h-7 text-xs" onClick={onTaiMau}>
-          <Download className="size-3.5" />
-          Tải tệp mẫu
-        </Button>
+        {onTaiMau && (
+          <Button
+            type="button"
+            size="sm"
+            variant="ghost"
+            className="h-7 text-xs"
+            onClick={onTaiMau}
+          >
+            <Download className="size-3.5" />
+            Tải tệp mẫu
+          </Button>
+        )}
         {onDungMau && (
           <Button
             type="button"

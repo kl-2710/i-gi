@@ -28,7 +28,7 @@ import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ChuaCoHocKy } from "@/components/common/States";
 import type { HocKy } from "@/lib/types";
 import { useApp } from "@/lib/app-state";
-import { downloadText, norm, toCSV } from "@/lib/csv";
+import { norm } from "@/lib/csv";
 import { fmtDate, GIO_TIET, THU_LABEL, todayISO } from "@/lib/date";
 import type { ChiTietTKB } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -301,7 +301,6 @@ function NhapTKBDialog({
   onSave: (f: { ngayApDung: string; tepTKB: string; dong: Dong[] }) => void;
 }) {
   const { db, ix, namHoc, can } = useApp();
-  const daCo = db.tkb.filter((t) => t.maHocKy === hocKy.maHocKy);
   const [ngayApDung, setNgay] = useState(() => {
     const t = todayISO();
     return t >= hocKy.ngayBatDau && t <= hocKy.ngayKetThuc ? t : hocKy.ngayBatDau;
@@ -419,23 +418,6 @@ function NhapTKBDialog({
     });
   };
 
-  // TKB gần nhất của năm học (cùng danh sách lớp) làm dữ liệu mẫu / tệp mẫu.
-  const nguon = [...db.tkb]
-    .filter((t) => db.hocKy.find((h) => h.maHocKy === t.maHocKy)?.maNamHoc === namHoc.maNamHoc)
-    .sort((a, b) => b.ngayApDung.localeCompare(a.ngayApDung))[0];
-  const dongNguon = db.chiTietTKB.filter((c) => c.maTKB === nguon?.maTKB);
-  const csvNguon = () =>
-    toCSV([
-      ["Thứ", "Tiết", "Lớp", "Môn học", "Giáo viên"],
-      ...dongNguon.map((c) => [
-        c.thu,
-        c.tiet,
-        ix.lop.get(c.maLop)?.tenLop,
-        ix.mon.get(c.maMonHoc)?.tenMonHoc,
-        ix.gv.get(c.maGiaoVien)?.tenGiaoVien,
-      ]),
-    ]);
-
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="sm:max-w-xl">
@@ -444,11 +426,8 @@ function NhapTKBDialog({
             <CalendarRange className="size-5 text-primary" />
             Nhập thời khóa biểu
           </DialogTitle>
-          <DialogDescription>
-            {hocKy.tenHocKy} ({fmtDate(hocKy.ngayBatDau)} – {fmtDate(hocKy.ngayKetThuc)}).{" "}
-            {daCo.length
-              ? `Đã có ${daCo.length} bản; bản mới áp dụng từ ngày chọn.`
-              : "Chưa có bản nào."}
+          <DialogDescription className="sr-only">
+            Nhập thời khóa biểu cho {hocKy.tenHocKy}.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -482,34 +461,7 @@ function NhapTKBDialog({
               Cột: <b>Thứ</b> (2–6), <b>Tiết</b> (1–5), <b>Lớp</b>, <b>Môn học</b>, <b>Giáo viên</b>
             </>
           }
-          onTaiMau={() =>
-            downloadText(
-              "TKB_mau.csv",
-              nguon
-                ? csvNguon()
-                : toCSV([
-                    ["Thứ", "Tiết", "Lớp", "Môn học", "Giáo viên"],
-                    [2, 1, "6A1", "Toán", "Nguyễn Văn An"],
-                  ]),
-              "text/csv",
-            )
-          }
-          onDungMau={
-            nguon
-              ? () =>
-                  setTep({
-                    ten: `TKB_${hocKy.maHocKy}_${ngayApDung}.csv`,
-                    dong: dongNguon.map(({ thu, tiet, maLop, maMonHoc, maGiaoVien }) => ({
-                      thu,
-                      tiet,
-                      maLop,
-                      maMonHoc,
-                      maGiaoVien,
-                    })),
-                    loi: [],
-                  })
-              : undefined
-          }
+          goiY="Tệp .csv"
         />
         {tep && <KetQuaKiemTra hopLe={tep.dong.length} loi={tep.loi} nhom={tep.nhom} />}
         <DialogFooter>

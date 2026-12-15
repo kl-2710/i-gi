@@ -27,7 +27,6 @@ import {
 import { ChuaCoHocKy } from "@/components/common/States";
 import type { HocKy } from "@/lib/types";
 import { useApp } from "@/lib/app-state";
-import { downloadText, toCSV } from "@/lib/csv";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/_app/day-hoc/ppct")({
@@ -220,8 +219,6 @@ function NhapPPCTDialog({
   const daDungPPCT =
     !!ppctCu && db.tietDay.some((t) => ix.ctPPCT.get(t.maChiTietPPCT)?.maPPCT === ppctCu.maPPCT);
   const [tep, setTep] = useState<{ ten: string; dong: Dong[]; loi: string[] } | null>(null);
-  const soTuan = db.tuanHoc.filter((t) => t.maHocKy === hocKy.maHocKy).length || 18;
-  const tenMon = ix.mon.get(maMonHoc)?.tenMonHoc ?? "";
 
   const kiemTra = (ten: string, rows: string[][]) => {
     const loi: string[] = [];
@@ -244,24 +241,6 @@ function NhapPPCTDialog({
     setTep({ ten, dong, loi });
   };
 
-  const mau = (): Dong[] => {
-    // Số tiết/tuần lấy theo một lớp của khối trong TKB gần nhất; mặc định 2.
-    const tkb = [...db.tkb].sort((a, b) => b.ngayApDung.localeCompare(a.ngayApDung))[0];
-    const lop = db.lop.find(
-      (l) =>
-        l.maKhoi === maKhoi &&
-        db.chiTietTKB.some((c) => c.maTKB === tkb?.maTKB && c.maLop === l.maLop),
-    );
-    const tietTuan =
-      db.chiTietTKB.filter(
-        (c) => c.maTKB === tkb?.maTKB && c.maLop === lop?.maLop && c.maMonHoc === maMonHoc,
-      ).length || 2;
-    return Array.from({ length: soTuan * tietTuan }, (_, i) => ({
-      soThuTuTiet: i + 1,
-      noiDungBaiDay: `${tenMon} ${maKhoi.slice(1)} – Bài ${Math.floor(i / 2) + 1}${i % 2 ? " (tiếp)" : ""}`,
-    }));
-  };
-
   return (
     <Dialog open onOpenChange={(v) => !v && onClose()}>
       <DialogContent className="sm:max-w-xl">
@@ -270,8 +249,8 @@ function NhapPPCTDialog({
             <BookOpenCheck className="size-5 text-primary" />
             Nhập phân phối chương trình
           </DialogTitle>
-          <DialogDescription>
-            {hocKy.tenHocKy}. Nếu khối – môn đã có PPCT, tệp mới sẽ thay thế bản cũ.
+          <DialogDescription className="sr-only">
+            Nhập phân phối chương trình cho {hocKy.tenHocKy}.
           </DialogDescription>
         </DialogHeader>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -325,21 +304,7 @@ function NhapPPCTDialog({
               Cột: <b>Số thứ tự tiết</b>, <b>Nội dung bài dạy</b>
             </>
           }
-          onTaiMau={() =>
-            downloadText(
-              `PPCT_mau.csv`,
-              toCSV([
-                ["Số thứ tự tiết", "Nội dung bài dạy"],
-                [1, "Bài 1. ..."],
-                [2, "Bài 1. ... (tiếp)"],
-              ]),
-              "text/csv",
-            )
-          }
-          onDungMau={() => {
-            const d = mau();
-            setTep({ ten: `PPCT_${maKhoi}_${maMonHoc}_${hocKy.maHocKy}.csv`, dong: d, loi: [] });
-          }}
+          goiY="Tệp .csv"
         />
         {tep && (
           <>
