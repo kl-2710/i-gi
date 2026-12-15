@@ -48,11 +48,10 @@ function GiaoVienPage() {
             day.filter((c) => c.maMonHoc !== "HDTN").map((c) => ix.mon.get(c.maMonHoc)!.tenMonHoc),
           ),
         ];
-        const lop = [...new Set(day.map((c) => ix.lop.get(c.maLop)!.tenLop))].sort();
         const cn = db.lop.find(
           (l) => l.maGiaoVien === g.maGiaoVien && l.maNamHoc === namHoc.maNamHoc,
         );
-        return { g, tk, mon, lop, soTiet: day.length, cn };
+        return { g, tk, mon, soTiet: day.length, cn };
       })
       .filter((r) => r.tk.maPhanQuyen === "GVBM" || r.tk.maPhanQuyen === "GVCN" || r.soTiet > 0);
   }, [db, ix, namHoc, maHocKy]);
@@ -100,23 +99,14 @@ function GiaoVienPage() {
         }
       >
         <SimpleTable
-          head={[
-            "Mã GV",
-            "Họ và tên",
-            "Môn dạy",
-            "Lớp dạy",
-            "Chủ nhiệm",
-            "Phân quyền",
-            "Tài khoản",
-          ]}
-          minWidth={900}
+          head={["Mã GV", "Họ và tên", "Môn dạy", "Chủ nhiệm", "Phân quyền", "Tài khoản"]}
+          minWidth={760}
         >
           {loc.map((r) => (
             <tr key={r.g.maGiaoVien} className="hover:bg-muted/30">
               <Td className="tabular-nums text-xs text-muted-foreground">{r.g.maGiaoVien}</Td>
               <Td className="font-medium">{r.g.tenGiaoVien}</Td>
               <Td>{r.mon.join(", ") || "—"}</Td>
-              <Td className="text-xs text-muted-foreground">{r.lop.join(", ") || "—"}</Td>
               <Td>{r.cn ? <Pill tone="warning">{r.cn.tenLop}</Pill> : "—"}</Td>
               <Td className="text-xs">{ROLE_LABEL[r.tk.maPhanQuyen]}</Td>
               <Td>

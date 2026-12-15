@@ -114,9 +114,9 @@ function NamHocPage() {
                 aria-selected={n.maNamHoc === nam?.maNamHoc}
                 onClick={() => setChon(n.maNamHoc)}
               >
-                <Td className="font-medium">{n.tenNamHoc}</Td>
-                <Td>{fmtDate(n.ngayBatDau)}</Td>
-                <Td>{fmtDate(n.ngayKetThuc)}</Td>
+                <Td className="whitespace-nowrap font-medium">{n.tenNamHoc}</Td>
+                <Td className="whitespace-nowrap tabular-nums">{fmtDate(n.ngayBatDau)}</Td>
+                <Td className="whitespace-nowrap tabular-nums">{fmtDate(n.ngayKetThuc)}</Td>
                 <Td>
                   <ThoiGianBadge status={n.trangThai} />
                 </Td>
@@ -157,8 +157,8 @@ function NamHocPage() {
               const n = db.tuanHoc.filter((t) => t.maHocKy === h.maHocKy).length;
               return (
                 <tr key={h.maHocKy}>
-                  <Td className="font-medium">{h.tenHocKy}</Td>
-                  <Td>
+                  <Td className="whitespace-nowrap font-medium">{h.tenHocKy}</Td>
+                  <Td className="whitespace-nowrap tabular-nums">
                     {fmtDate(h.ngayBatDau)} – {fmtDate(h.ngayKetThuc)}
                   </Td>
                   <Td>
