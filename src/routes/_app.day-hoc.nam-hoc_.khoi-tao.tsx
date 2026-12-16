@@ -611,7 +611,8 @@ function TrinhKhoiTao() {
                         setLop((ds) => ds.filter((x) => x.id !== l.id));
                         toast(`Đã bỏ lớp ${l.tenLop || "(chưa đặt tên)"} khỏi danh sách`, {
                           classNames: {
-                            toast: "!border-primary/40 !bg-primary/5 !border-l-4 !border-l-primary",
+                            toast:
+                              "!border-primary/30 !border-l-4 !border-l-primary !bg-[color-mix(in_oklab,var(--primary)_8%,var(--background))] !text-foreground",
                           },
                           action: {
                             label: "Hoàn tác",
