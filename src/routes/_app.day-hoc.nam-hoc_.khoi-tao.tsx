@@ -518,7 +518,6 @@ function TrinhKhoiTao() {
       {buoc === 1 && (
         <Section
           title="Bước 2. Kết chuyển lớp"
-          description={`Lớp khối 6, 7, 8 năm ${nguon.tenNamHoc} lên khối 7, 8, 9; khối 9 ra trường. Lớp 6 mới gợi ý bằng số lớp 6 năm trước. Có thể thêm, sửa, xóa lớp.`}
           actions={
             <ThemLop onThem={(l) => setLop((ds) => [...ds, ...themId([l])].sort(soSanhLop))} />
           }
@@ -611,6 +610,9 @@ function TrinhKhoiTao() {
                       onClick={() => {
                         setLop((ds) => ds.filter((x) => x.id !== l.id));
                         toast(`Đã bỏ lớp ${l.tenLop || "(chưa đặt tên)"} khỏi danh sách`, {
+                          classNames: {
+                            toast: "!border-primary/40 !bg-primary/5 !border-l-4 !border-l-primary",
+                          },
                           action: {
                             label: "Hoàn tác",
                             onClick: () =>
