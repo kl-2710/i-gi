@@ -440,6 +440,11 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     setMaNamHoc(ma);
     setMaHocKy(hkMacDinh(ma, ref.current));
   }, []);
+  const setHocKy = useCallback((ma: string) => {
+    const hk = ref.current.hocKy.find((h) => h.maHocKy === ma);
+    if (hk) setMaNamHoc(hk.maNamHoc);
+    setMaHocKy(ma);
+  }, []);
 
   const value: Ctx = {
     db,
@@ -450,7 +455,7 @@ export function AppStateProvider({ children }: { children: ReactNode }) {
     maNamHoc,
     maHocKy,
     setNamHoc,
-    setHocKy: setMaHocKy,
+    setHocKy,
     namHoc,
     hocKy,
     namHocHienTai: namHienTai,
