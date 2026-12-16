@@ -608,7 +608,18 @@ function TrinhKhoiTao() {
                       variant="ghost"
                       className="size-8"
                       aria-label={`Xóa lớp ${l.tenLop}`}
-                      onClick={() => setLop(lop.filter((x) => x.id !== l.id))}
+                      onClick={() => {
+                        setLop((ds) => ds.filter((x) => x.id !== l.id));
+                        toast(`Đã bỏ lớp ${l.tenLop || "(chưa đặt tên)"} khỏi danh sách`, {
+                          action: {
+                            label: "Hoàn tác",
+                            onClick: () =>
+                              setLop((ds) =>
+                                ds.some((x) => x.id === l.id) ? ds : [...ds, l].sort(soSanhLop),
+                              ),
+                          },
+                        });
+                      }}
                     >
                       <Trash2 className="size-4" />
                     </Button>
