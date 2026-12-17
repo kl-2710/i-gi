@@ -49,11 +49,13 @@ const LINK = {
 
 function HinhThanhPage() {
   const { hocKy } = useApp();
-  return hocKy ? <HinhThanhPageInner hocKy={hocKy} /> : <ChuaCoHocKy />;
+  return hocKy ? <HinhThanhPageInner hocKyMacDinh={hocKy} /> : <ChuaCoHocKy />;
 }
 
-function HinhThanhPageInner({ hocKy }: { hocKy: HocKy }) {
-  const { db, can, setHocKy, hinhThanhTietDay } = useApp();
+function HinhThanhPageInner({ hocKyMacDinh }: { hocKyMacDinh: HocKy }) {
+  const { db, can, hinhThanhTietDay } = useApp();
+  const [maHKChon, setMaHKChon] = useState(hocKyMacDinh.maHocKy);
+  const hocKy = db.hocKy.find((h) => h.maHocKy === maHKChon) ?? hocKyMacDinh;
   const quanLy = can("tietday.hinhthanh");
   const [xacNhan, setXacNhan] = useState(false);
   const [kq, setKq] = useState<KetQuaHinhThanh | null>(null);
@@ -122,7 +124,7 @@ function HinhThanhPageInner({ hocKy }: { hocKy: HocKy }) {
         <Select
           value={maHK}
           onValueChange={(v) => {
-            setHocKy(v);
+            setMaHKChon(v);
             setKq(null);
           }}
         >
